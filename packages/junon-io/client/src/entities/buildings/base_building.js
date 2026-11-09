@@ -219,7 +219,7 @@ class BaseBuilding extends BaseEntity {
       })
     }
 
-    if (!Helper.isTargetWithinRange(this.game.player, this)) {
+    if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
       return
     }
 
@@ -262,7 +262,7 @@ class BaseBuilding extends BaseEntity {
     if (this.isEquipDisplay) return
 
     let distance = Helper.distance(this.game.player.getX(), this.game.player.getY(), this.getX(), this.getY())
-    if (!Helper.isTargetWithinRange(this.game.player, this)) {
+    if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
       return
     }
 

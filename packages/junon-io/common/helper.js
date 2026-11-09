@@ -5,7 +5,8 @@ module.exports = {
   MAX_PLAYERS_PER_SERVER: 50,
   MAX_PLAYERS_PER_GAME: 50,
   ENTITY_WALK_INTERACT_RANGE: 64,
-  ENTITY_INTERACT_RANGE: 224,
+  ENTITY_INTERACT_RANGE: 224, // dragging, and anything else that uses isTargetWithinRange
+  ENTITY_ACTION_RANGE: 96,    // interacting with structures and mining (isTargetWithinActionRange)
   createES6Class(subKlass, name, methods) {
     methods = methods || {}
 
@@ -195,6 +196,10 @@ module.exports = {
   isTargetWithinRange(entity, otherEntity) {
     const distance = this.distance(entity.getX(), entity.getY(), otherEntity.getX(), otherEntity.getY())
     return distance < this.ENTITY_INTERACT_RANGE
+  },
+  isTargetWithinActionRange(entity, otherEntity) {
+    const distance = this.distance(entity.getX(), entity.getY(), otherEntity.getX(), otherEntity.getY())
+    return distance < this.ENTITY_ACTION_RANGE
   },
   isTargetWithinWalkRange(entity, otherEntity) {
     const distance = this.distance(entity.getX(), entity.getY(), otherEntity.getX(), otherEntity.getY())

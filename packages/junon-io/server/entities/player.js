@@ -5056,7 +5056,7 @@ class Player extends BaseEntity {
       return
     }
 
-    if (!this.isCameraMode && !Helper.isTargetWithinRange(this.getCameraFocusTarget(), entity)) return
+    if (!this.isCameraMode && !Helper.isTargetWithinActionRange(this.getCameraFocusTarget(), entity)) return
 
     if (this.isControllingGhost()) {
       // can only possess mobs/player
@@ -5215,7 +5215,7 @@ class Player extends BaseEntity {
     let mineable = this.sector.getMineable(data.row, data.col)
     if (!mineable) return
 
-    if (!Helper.isTargetWithinRange(this.getCameraFocusTarget(), mineable)) return
+    if (!Helper.isTargetWithinActionRange(this.getCameraFocusTarget(), mineable)) return
 
     this.lastActionTime = this.game.clock
 

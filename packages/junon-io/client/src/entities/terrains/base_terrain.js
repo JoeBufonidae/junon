@@ -159,7 +159,7 @@ class BaseTerrain extends BaseEntity {
 
     if (this.isGroundTile()) return
 
-    if (!Helper.isTargetWithinRange(this.game.player, this)) {
+    if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
       return
     }
 
