@@ -3779,6 +3779,7 @@ class Player extends BaseEntity {
     this.consumeItem()
     this.processPendingEquip()
     this.processSuitRefill()
+    this.processOxygenResync()
     this.consumeFood()
     this.consumeFire()
     this.consumePoison()
@@ -4214,6 +4215,9 @@ class Player extends BaseEntity {
   onOxygenSuitChanged(previousItem, currentItem) {
     if (this.isRemoved) return
 
+    // the client may not know the new suit yet when the first oxygen update arrives, so send the oxygen again a few ticks later
+    this.oxygenResyncTicks = 3
+
     const hasOxygenSuit = (item) => {
       return !!(item && item.instance && typeof item.instance.hasOxygen === "function" && item.instance.hasOxygen())
     }
@@ -4435,6 +4439,15 @@ class Player extends BaseEntity {
   cancelSuitRefillIfMoved() {
     if (!this.suitRefill) return
     if (this.getSuitRefillSettings().cancelOnMove) this.cancelSuitRefill()
+  }
+
+  processOxygenResync() {
+    if (!this.oxygenResyncTicks) return
+
+    this.oxygenResyncTicks -= 1
+    if (this.oxygenResyncTicks === 0) {
+      this.onStateChanged("oxygen")
+    }
   }
 
   // ---- Tuning: what you cannot use while wearing an oxygen suit ----
