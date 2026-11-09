@@ -4215,8 +4215,9 @@ class Player extends BaseEntity {
   onOxygenSuitChanged(previousItem, currentItem) {
     if (this.isRemoved) return
 
-    // the client may not know the new suit yet when the first oxygen update arrives, so send the oxygen again a few ticks later
-    this.oxygenResyncTicks = 3
+    // the client may not know the new suit yet when the first oxygen update arrives, and it only learns a suit's
+    // oxygen from updates that name the suit, so send the suit's oxygen again a few times shortly after
+    this.oxygenResyncTimestamps = this.getOxygenResyncDelays().map((delay) => { return this.game.timestamp + delay })
 
     const hasOxygenSuit = (item) => {
       return !!(item && item.instance && typeof item.instance.hasOxygen === "function" && item.instance.hasOxygen())
@@ -4441,13 +4442,23 @@ class Player extends BaseEntity {
     if (this.getSuitRefillSettings().cancelOnMove) this.cancelSuitRefill()
   }
 
-  processOxygenResync() {
-    if (!this.oxygenResyncTicks) return
+  // ticks after an armor change at which the suit's oxygen is sent to the client again
+  getOxygenResyncDelays() {
+    return [3, 8, 15, 30]
+  }
 
-    this.oxygenResyncTicks -= 1
-    if (this.oxygenResyncTicks === 0) {
-      this.onStateChanged("oxygen")
+  processOxygenResync() {
+    const pending = this.oxygenResyncTimestamps
+    if (!pending || pending.length === 0) return
+    if (this.game.timestamp < pending[0]) return
+
+    pending.shift()
+
+    const armor = this.getArmorEquip()
+    if (armor && armor.hasOxygen() && typeof armor.onOxygenChanged === "function") {
+      armor.onOxygenChanged(armor.oxygen, this)
     }
+    this.onStateChanged("oxygen")
   }
 
   // ---- Tuning: what you cannot use while wearing an oxygen suit ----
