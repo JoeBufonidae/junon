@@ -5056,7 +5056,12 @@ class Player extends BaseEntity {
       return
     }
 
-    if (!this.isCameraMode && !Helper.isTargetWithinActionRange(this.getCameraFocusTarget(), entity)) return
+    // call isCameraMode when it is a method: reading it as a property is always truthy, which used to skip this range check
+    const inCameraMode = typeof this.isCameraMode === "function" ? this.isCameraMode() : !!this.isCameraMode
+    if (!inCameraMode && !Helper.isTargetWithinActionRange(this.getCameraFocusTarget(), entity)) {
+      this.showError("Too far", { isWarning: true })
+      return
+    }
 
     if (this.isControllingGhost()) {
       // can only possess mobs/player
