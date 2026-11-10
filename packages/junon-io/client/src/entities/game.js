@@ -474,6 +474,13 @@ class Game {
   }
 
   interact(entity) {
+    // out of reach: do not open menus on screen (the server refuses too); reach is Helper.ENTITY_ACTION_RANGE
+    if (this.player && entity.isBuildingType() && !this.player.isSpectating() &&
+        this.distanceBetween(this.player, entity) >= Helper.ENTITY_ACTION_RANGE) {
+      this.displayError("Too far")
+      return
+    }
+
     if (entity.hasMenu() && entity.canMenuBeOpened()) {
       entity.openMenu()
     }

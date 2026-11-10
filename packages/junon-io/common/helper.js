@@ -4,9 +4,13 @@ const Constants = require('./constants')
 module.exports = {
   MAX_PLAYERS_PER_SERVER: 50,
   MAX_PLAYERS_PER_GAME: 50,
+  // ---- Tuning: reach, in pixels (32 pixels = 1 tile), measured centre to centre ----
+  // A building can also have its own limit (getInteractDistance): stove and butcher table 2 tiles, bed 1 tile, most others 10 tiles.
+  // Those only matter when they are shorter than ENTITY_ACTION_RANGE.
   ENTITY_WALK_INTERACT_RANGE: 64,
   ENTITY_INTERACT_RANGE: 224, // dragging, and anything else that uses isTargetWithinRange
-  ENTITY_ACTION_RANGE: 96,    // interacting with structures and mining (isTargetWithinActionRange)
+  ENTITY_ACTION_RANGE: 96,    // using structures (E or click)
+  ENTITY_MINING_RANGE: 96,    // mining
   createES6Class(subKlass, name, methods) {
     methods = methods || {}
 
@@ -200,6 +204,10 @@ module.exports = {
   isTargetWithinActionRange(entity, otherEntity) {
     const distance = this.distance(entity.getX(), entity.getY(), otherEntity.getX(), otherEntity.getY())
     return distance < this.ENTITY_ACTION_RANGE
+  },
+  isTargetWithinMiningRange(entity, otherEntity) {
+    const distance = this.distance(entity.getX(), entity.getY(), otherEntity.getX(), otherEntity.getY())
+    return distance < this.ENTITY_MINING_RANGE
   },
   isTargetWithinWalkRange(entity, otherEntity) {
     const distance = this.distance(entity.getX(), entity.getY(), otherEntity.getX(), otherEntity.getY())

@@ -5056,9 +5056,8 @@ class Player extends BaseEntity {
       return
     }
 
-    // call isCameraMode when it is a method: reading it as a property is always truthy, which used to skip this range check
-    const inCameraMode = typeof this.isCameraMode === "function" ? this.isCameraMode() : !!this.isCameraMode
-    if (!inCameraMode && !Helper.isTargetWithinActionRange(this.getCameraFocusTarget(), entity)) {
+    // reach for using structures is Helper.ENTITY_ACTION_RANGE; distanceBetween also copes with ships and other moving containers
+    if (!this.isCameraMode() && this.game.distanceBetween(this.getCameraFocusTarget(), entity) >= Helper.ENTITY_ACTION_RANGE) {
       this.showError("Too far", { isWarning: true })
       return
     }
@@ -5220,7 +5219,7 @@ class Player extends BaseEntity {
     let mineable = this.sector.getMineable(data.row, data.col)
     if (!mineable) return
 
-    if (!Helper.isTargetWithinActionRange(this.getCameraFocusTarget(), mineable)) return
+    if (!Helper.isTargetWithinMiningRange(this.getCameraFocusTarget(), mineable)) return
 
     this.lastActionTime = this.game.clock
 
