@@ -659,6 +659,10 @@ class BaseBuilding extends BaseEntity {
     const occupied = typeof this.getOccupiedRoom === "function" ? this.getOccupiedRoom() : null
     if (occupied) rooms[occupied.id] = occupied
 
+    const platform = typeof this.getStandingPlatform === "function" ? this.getStandingPlatform() : null
+    const tileRoom = platform && typeof platform.getRoom === "function" ? platform.getRoom() : null
+    if (tileRoom) rooms[tileRoom.id] = tileRoom
+
     for (let id in rooms) {
       const room = rooms[id]
       if (room && typeof room.isProtectedFrom === "function" && room.isProtectedFrom(player)) {
