@@ -70,6 +70,13 @@ class SealedDoor extends Airlock {
     }
   }
 
+  blocksWallAccessFor(player) {
+    if (player.isSectorOwner()) return false
+    const role = player.getRole()
+    const hasAdvanced = role && role.isAllowedTo("DeconstructOwnedStructures")
+    return !(hasAdvanced && this.isAllowedToPass(player))
+  }
+
   isAllowedToPass(entity) {
     if (typeof entity.isMob === "function" && entity.isMob()) return true
     if (!this.isOwnedBy(entity)) return false

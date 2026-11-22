@@ -652,6 +652,21 @@ class BaseBuilding extends BaseEntity {
     return false
   }
 
+  isInProtectedRoomFor(player) {
+    const rooms = Object.assign({}, this.rooms || {})
+    const occupied = typeof this.getOccupiedRoom === "function" ? this.getOccupiedRoom() : null
+    if (occupied) rooms[occupied.id] = occupied
+
+    for (let id in rooms) {
+      const room = rooms[id]
+      if (room && typeof room.isProtectedFrom === "function" && room.isProtectedFrom(player)) {
+        return true
+      }
+    }
+
+    return false
+  }
+
   isReachableFromRoom(room) {
     let isNotReachable =  this.getOccupiedRoom() &&
                           this.getOccupiedRoom() !== room &&

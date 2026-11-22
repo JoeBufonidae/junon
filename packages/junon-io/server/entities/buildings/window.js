@@ -16,6 +16,11 @@ class Window extends Wall {
   }
 
   canBeSalvagedBy(player) {
+    if (this.isInProtectedRoomFor(player)) {
+      player.showError("You dont have permission to deconstruct this", {isWarning: true})
+      return false
+    }
+
     if (!this.isReachableFromRoom(player.getOccupiedRoom())) {
       return false
     }

@@ -85,6 +85,42 @@ class Room extends Network {
     return result
   }
 
+  isProtectedFrom(player) {
+    const playerRoom = player.getOccupiedRoom()
+    const visited = {}
+    const queue = [this]
+    let sawBlocker = false
+
+    while (queue.length > 0) {
+      const room = queue.shift()
+      const roomId = room.getId()
+      if (visited[roomId]) continue
+      visited[roomId] = true
+
+      if (playerRoom && room === playerRoom) return false
+      if (typeof room.hasSkyEdge === "function" && room.hasSkyEdge()) return false
+
+      for (let doorId in room.doors) {
+        const door = room.doors[doorId].entity
+        if (typeof door.blocksWallAccessFor === "function" && door.blocksWallAccessFor(player)) {
+          sawBlocker = true
+          continue
+        }
+
+        let touching = 0
+        for (let id in door.rooms) {
+          const other = door.rooms[id]
+          if (!other || other === room) continue
+          touching++
+          queue.push(other)
+        }
+        if (touching === 0) return false
+      }
+    }
+
+    return sawBlocker
+  }
+
   hasDirt() {
     return this.getChunkRegions().find((chunkRegion) => {
       return chunkRegion.hasDirt()

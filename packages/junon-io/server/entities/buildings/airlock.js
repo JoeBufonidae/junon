@@ -341,6 +341,22 @@ class Airlock extends BaseBuilding {
     return !isUpperLowerHinge
   }
 
+  canBeSalvagedBy(player) {
+    for (let roomId in (this.rooms || {})) {
+      const touchedRoom = this.rooms[roomId]
+      if (touchedRoom && typeof touchedRoom.isProtectedFrom === "function" && touchedRoom.isProtectedFrom(player)) {
+        player.showError("You dont have permission to deconstruct this", {isWarning: true})
+        return false
+      }
+    }
+
+    return super.canBeSalvagedBy(player)
+  }
+
+  blocksWallAccessFor(player) {
+    return false
+  }
+
   isAllowedToPass(entity) {
     return true
   }
