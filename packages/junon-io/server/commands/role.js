@@ -44,30 +44,13 @@ class Role extends BaseCommand {
     }
 
     targetPlayers.forEach((targetPlayer) => {
-      let targetTeam = targetPlayer.getTeam()
-      if (!targetTeam) return
-
-      const canManageAnyTeam = player.isAdmin() || player.isSectorOwner()
-      const canChangeRoles = player.getRole() &&
-        player.getRole().isAllowedTo("ChangeRoles")
-      if (!canManageAnyTeam && canChangeRoles &&
-          String(targetPlayer.getId()) === String(player.getId())) {
-        player.showChatError("Permission Denied")
-        return
-      }
-
-      if (!canManageAnyTeam && canChangeRoles && targetTeam !== player.getTeam()) {
-        player.showChatError("Permission Denied")
-        return
-      }
-
-      let role = targetTeam.getRoleByName(roleName)
+      let role = targetPlayer.getTeam().getRoleByName(roleName)
       if (!role) {
         player.showChatError("No such role " + roleName)
         return
       }
 
-      targetTeam.setRole(targetPlayer.getId(), role.id, player)
+      targetPlayer.setRoleType(role.id)
     })
   }
 }
