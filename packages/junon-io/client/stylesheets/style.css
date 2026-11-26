@@ -5311,8 +5311,16 @@ html[lang='ja'] .mobile_authentication_container .btn {
     font-size: 20px !important;
 }
 
+#user_profile_menu .last_online_value {
+    display: inline-block;
+    color: #ccc;
+    margin-left: 10px;
+    font-size: 20px !important;
+}
+
 .user_location,
 .owned_colonies,
+.last_online,
 .location_day_count {
     text-align: left;
     font-size: 20px !important;

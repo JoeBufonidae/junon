@@ -88,6 +88,7 @@ User.init({
   },
   ip: Sequelize.STRING,
   badges: Sequelize.TEXT,
+  lastOnlineAt: Sequelize.DATE,
 },{
   sequelize,
   modelName: 'User',

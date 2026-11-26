@@ -309,6 +309,9 @@ class MatchmakerServer {
 
       if (socket.uid) {
         delete this.onlinePlayers[socket.uid]
+        User.update({ lastOnlineAt: new Date() }, { where: { uid: socket.uid } }).catch((e) => {
+          ExceptionReporter.captureException(e)
+        })
         this.forEachOnlinePlayer((playerSocket) => {
           this.socketUtil.emit(playerSocket, "PlayerOffline", { uid: socket.uid })
         })
@@ -568,6 +571,8 @@ class MatchmakerServer {
         delete userData["email"]
         delete userData["ip"]
         delete userData["createdAt"]
+
+        userData["isOnline"] = !!this.onlinePlayers[uid]
 
         userData["friends"] = friends
 

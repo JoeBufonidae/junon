@@ -12,6 +12,7 @@ class UserProfileMenu extends BaseMenu {
 
     document.querySelector(".visit_colony_btn").addEventListener("click", this.onVisitColonyBtnClick.bind(this), true)
     document.querySelector(".user_colonies").addEventListener("click", this.onUserColoniesClick.bind(this), true)
+    document.querySelector("#user_profile_menu .last_online").addEventListener("click", this.onLastOnlineClick.bind(this), true)
   }
 
   onVisitColonyBtnClick() {
@@ -86,6 +87,9 @@ class UserProfileMenu extends BaseMenu {
       document.querySelector("#user_profile_menu .visit_colony_btn").style.display = 'none'
     }
 
+    this.showFullLastOnline = false
+    this.renderLastOnline()
+
     document.querySelector(".user_colonies").innerHTML = ""
 
     let isMe = this.game.main.user && this.game.main.user.uid === this.userData.uid 
@@ -98,6 +102,48 @@ class UserProfileMenu extends BaseMenu {
         this.createColonyEntry(colony)
       }
     }
+  }
+
+  canToggleLastOnline() {
+    return !!(this.userData && !this.userData.isOnline && this.userData.lastOnlineAt)
+  }
+
+  onLastOnlineClick() {
+    if (!this.canToggleLastOnline()) return
+
+    this.showFullLastOnline = !this.showFullLastOnline
+    this.renderLastOnline()
+  }
+
+  renderLastOnline() {
+    let el = document.querySelector("#user_profile_menu .last_online")
+    let valueEl = el.querySelector(".last_online_value")
+
+    if (this.showFullLastOnline && this.canToggleLastOnline()) {
+      valueEl.innerText = new Date(this.userData.lastOnlineAt).toLocaleString()
+    } else {
+      valueEl.innerText = this.getLastOnlineText()
+    }
+
+    el.style.cursor = this.canToggleLastOnline() ? 'pointer' : ''
+  }
+
+  getLastOnlineText() {
+    if (this.userData.isOnline) return "Online now"
+    if (!this.userData.lastOnlineAt) return "Unknown"
+
+    let then = new Date(this.userData.lastOnlineAt)
+    let minutes = Math.floor((Date.now() - then.getTime()) / 60000)
+    if (minutes < 1) return "Just now"
+    if (minutes < 60) return minutes + (minutes === 1 ? " minute ago" : " minutes ago")
+
+    let hours = Math.floor(minutes / 60)
+    if (hours < 24) return hours + (hours === 1 ? " hour ago" : " hours ago")
+
+    let days = Math.floor(hours / 24)
+    if (days < 30) return days + (days === 1 ? " day ago" : " days ago")
+
+    return then.toLocaleDateString()
   }
 
   createColonyEntry(colony) {
