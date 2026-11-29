@@ -179,27 +179,53 @@ class FriendsMenu extends BaseMenu {
   }
 
   renderFriends() {
-    document.querySelector(".my_friends_content").innerHTML = ""
+    let onlineRows = []
+    let offlineRows = []
 
-    // online first
     for (let uid in this.game.main.friends) {
       let data = this.game.main.friends[uid]
-      let onlineStatus = this.getOnlineStatus(data)
-      if (onlineStatus === "Online") {
-        let el = this.createFriendEl(data)
-        document.querySelector(".my_friends_content").innerHTML += el
+      if (this.getOnlineStatus(data) === "Online") {
+        onlineRows.push(this.createFriendEl(data))
+      } else {
+        offlineRows.push(this.createFriendEl(data))
       }
     }
 
-    // offline next
-    for (let uid in this.game.main.friends) {
-      let data = this.game.main.friends[uid]
-      let onlineStatus = this.getOnlineStatus(data)
-      if (onlineStatus !== "Online") {
-        let el = this.createFriendEl(data)
-        document.querySelector(".my_friends_content").innerHTML += el
+    // online first, then offline
+    this.drawRowsInBatches(onlineRows.concat(offlineRows))
+  }
+
+  drawRowsInBatches(rows) {
+    let container = document.querySelector(".my_friends_content")
+    let batchSize = 50
+
+    // a newer redraw cancels any older one that is still drawing
+    this.friendsDrawId = (this.friendsDrawId || 0) + 1
+    let drawId = this.friendsDrawId
+
+    if (rows.length <= batchSize) {
+      container.innerHTML = rows.join("")
+      return
+    }
+
+    container.innerHTML = "<div class='friends_loading' style='color:#ccc;padding:10px;text-align:center'>Loading friends...</div>"
+
+    let index = 0
+    let drawNext = () => {
+      if (drawId !== this.friendsDrawId) return
+
+      let chunk = rows.slice(index, index + batchSize)
+      index += batchSize
+      container.insertAdjacentHTML("beforeend", chunk.join(""))
+
+      if (index < rows.length) {
+        requestAnimationFrame(drawNext)
+      } else {
+        let loading = container.querySelector(".friends_loading")
+        if (loading) loading.remove()
       }
     }
+    drawNext()
   }
 
   renderPendingRequests() {
@@ -213,13 +239,14 @@ class FriendsMenu extends BaseMenu {
     }
     
 
+    let requestRows = []
     for (let uid in this.game.main.receivedFriendRequests) {
       let data = this.game.main.receivedFriendRequests[uid]
       if (data.status !== 'ignored') {
-        let el = this.createFriendRequestEl(data)
-        document.querySelector(".pending_requests_content").innerHTML += el
+        requestRows.push(this.createFriendRequestEl(data))
       }
     }
+    document.querySelector(".pending_requests_content").innerHTML = requestRows.join("")
   }
 
   getOnlineStatus(data) {
