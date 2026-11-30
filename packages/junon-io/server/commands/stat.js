@@ -115,6 +115,9 @@ class Stat extends BaseCommand {
       }
       this.sector.setCustomEntityStat(entity.id, stat)
       if (entity.isPlayer()) {
+        if (entity.health > stat.health) {
+          entity.setHealth(stat.health) // keep current health within the new max so clients do not clamp it and show a fake damage effect
+        }
         entity.setViewDistance(stat.fovRange)
         entity.emitSocket("SetZoom", {
           level: entity.zoomLevel || 1,

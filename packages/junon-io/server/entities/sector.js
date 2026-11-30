@@ -692,6 +692,7 @@ initSettings(entities) {
     const maxZoom = broadcastStats.maxZoom
     delete broadcastStats.minZoom
     delete broadcastStats.maxZoom
+    delete broadcastStats.fovImmunity // boolean is rejected by the CustomStats message (integers only) and the client does not use it
 
     this.getSocketUtil().broadcast(this.game.getSocketIds(), "CustomStats", {
       group: "entities",
