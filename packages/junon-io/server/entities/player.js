@@ -2817,6 +2817,8 @@ class Player extends BaseEntity {
     // maybe remove or fix properly in future
     if (isNaN(entity.x) || isNaN(entity.y)) return
 
+    // newest instruction wins: a re-add cancels a pending delete from the same tick
+    delete this.removedPlayers[entity.id]
     this.changedPlayers[entity.id] = entity
     this.sector.addChangedPlayers(this)
   }
@@ -2826,6 +2828,8 @@ class Player extends BaseEntity {
     // maybe remove or fix properly in future
     if (isNaN(entity.x) || isNaN(entity.y)) return
 
+    // newest instruction wins: a delete cancels a pending update from the same tick
+    delete this.changedPlayers[entity.id]
     this.removedPlayers[entity.id] = { id: entity.id, clientMustDelete: true }
     this.sector.addChangedPlayers(this)
   }

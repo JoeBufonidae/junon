@@ -558,6 +558,27 @@ class BaseBuilding extends BaseEntity {
     if (this.isPathFindBlocker() || this.isExtendingGround()) {
       this.updatePathFinder()
     }
+
+    this.recalculateFovForBlocker()
+  }
+
+  recalculateFovForBlocker() {
+    if (!this.sector || !this.sector.isFovMode()) return
+    if (!this.sector.sectorLoader.isFinished) return
+    if (!this.isLightBlocker()) return
+
+    let row = this.getRow()
+    let col = this.getCol()
+    let hits = []
+    for (let r = row - 1; r <= row + 1; r++) {
+      for (let c = col - 1; c <= col + 1; c++) {
+        hits.push({ row: r, col: c })
+      }
+    }
+
+    this.game.forEachPlayer((player) => {
+      player.recalculateFovIfHitPresent(hits)
+    })
   }
 
   isExtendingGround() {
@@ -1706,6 +1727,8 @@ class BaseBuilding extends BaseEntity {
     if (this.isPathFindBlocker() || this.hasCategory("platform")) {
       this.updatePathFinder()
     }
+
+    this.recalculateFovForBlocker()
 
     if (this.isPathFindBlocker()) {
       this.removeNeighborFlowFields()
