@@ -5725,10 +5725,9 @@
       "isLightPersistent": true,
       "lightRadius": 2,
       "requirements": {
-        "IronBar": 20,
-        "CircuitBoard": 5,
-        "Wire": 5,
-        "Glass": 5
+        "IronBar": 5,
+        "Glass": 3,
+        "Wire": 1
       },
       "stats": {
         "health": 50
