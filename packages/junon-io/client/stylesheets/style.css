@@ -9616,3 +9616,11 @@ body.moderator .team_entry_row .ban_world_btn {
 #command_block_menu.modal_menu:not(.loading_modal):not(#username_form_container) {
     background-color: rgba(17, 17, 17, 0.95);
 }
+
+.team_entry_row .team_day_text {
+    margin-right: 10px;
+}
+
+.team_entry_row .team_game_mode {
+    display: inline-block;
+}

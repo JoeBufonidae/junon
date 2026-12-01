@@ -44,7 +44,7 @@ class TeamEntry {
     }
 
     this.el.innerHTML += "<div class='team_member_count'></div>"
-    this.el.innerHTML += "<div class='team_days_alive'></div>"
+    this.el.innerHTML += "<div class='team_days_alive'><span class='team_day_text'></span><span class='team_game_mode'></span></div>"
 
     this.update(team)
   }
@@ -190,9 +190,19 @@ class TeamEntry {
     return ""
   }
 
+  setGameMode(gameMode) {
+    let el = this.el.querySelector(".team_game_mode")
+    if (!el) return
+    if (!gameMode || gameMode === 'pvp') {
+      el.innerText = ""
+      return
+    }
+    el.innerText = i18n.t(gameMode.charAt(0).toUpperCase() + gameMode.slice(1))
+  }
+
   setDayCount(dayCount) {
     this.el.dataset.days = dayCount
-    this.el.querySelector(".team_days_alive").innerText = "Day " + dayCount
+    this.el.querySelector(".team_day_text").innerText = "Day " + dayCount
     this.dayCount = dayCount
   }
 
@@ -214,7 +224,7 @@ class TeamEntry {
 
   setDaysAlive(daysAlive) {
     this.el.dataset.days = daysAlive
-    this.el.querySelector(".team_days_alive").innerText = "Day " + daysAlive
+    this.el.querySelector(".team_day_text").innerText = "Day " + daysAlive
   }
 
   setMemberCount(count) {
@@ -262,6 +272,7 @@ class TeamEntry {
     this.data = team
 
     this.setKey()
+    this.setGameMode(team.gameMode)
 
     if (this.isTopColony) {
       this.setColonyName(team.name, team.gameMode)
