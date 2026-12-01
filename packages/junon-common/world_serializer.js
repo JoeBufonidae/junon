@@ -160,6 +160,23 @@ class WorldSerializer {
     return header.metadata.version
   }
 
+  // Rows and columns of a world, read from the save's header (does not load the world)
+  static async getWorldDimensions(sectorUid) {
+    try {
+      let compressed = await this.readFile(sectorUid)
+      if (!compressed) return null
+
+      let buffer = await this.decompressGzip(compressed)
+      if (!buffer) return null
+
+      let header = this.parseSaveHeader(buffer)
+      return { rowCount: header.metadata.rowCount, colCount: header.metadata.colCount }
+    } catch(e) {
+      ExceptionReporter.captureException(e)
+      return null
+    }
+  }
+
   static async loadSector(sectorUid) {
     try {
       let compressed = await this.readFile(sectorUid)

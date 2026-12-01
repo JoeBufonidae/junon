@@ -1349,6 +1349,20 @@ class MatchmakerServer {
         }
       }
 
+      // refuse worlds that are too big (loading them freezes the game server)
+      const MAX_WORLD_TILES = 512 * 512
+      let dimensions = await WorldSerializer.getWorldDimensions(sectorId)
+      LOG.info("World size check: " + sectorId + " = " + (dimensions ? dimensions.rowCount + "x" + dimensions.colCount : "unknown"))
+      if (dimensions && dimensions.rowCount * dimensions.colCount > MAX_WORLD_TILES) {
+        LOG.info("Refused to boot world " + sectorId + ": " + dimensions.rowCount + "x" + dimensions.colCount)
+        this.socketUtil.emit(socket, responseEventName, {
+          error: "This world is too large to load."
+        })
+
+        delete this.latencyProfiles[requestId]
+        return
+      }
+
       if (this.isImportInProgress(sectorId)) {
         this.socketUtil.emit(socket, responseEventName, {
           error: "Cannot boot. Save file being uploaded. "
