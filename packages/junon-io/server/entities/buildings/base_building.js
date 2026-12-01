@@ -1300,8 +1300,26 @@ class BaseBuilding extends BaseEntity {
         }
       })
 
+      // regular walls (and windows) do not join to low walls; low walls still join everything as before
+      const lowWallType = Protocol.definition().BuildingType.LowWall
+      const thisIsLowWall = this.getType() === lowWallType
+      const isLowWallHit = (hit) => { return hit.entity && hit.entity.getType() === lowWallType }
+
+      // this wall's own sides
+      const ownNeighbors = neighbors.map((neighbor) => {
+        if (!thisIsLowWall && isLowWallHit(neighbor)) return Object.assign({}, neighbor, { entity: null })
+        return neighbor
+      })
+
       // set neighbor bits..
-      this.setNeighbors(neighbors)
+      this.setNeighbors(ownNeighbors)
+
+      // sides set on the neighbors: a low wall must not add a join to a regular wall next to it
+      if (thisIsLowWall) {
+        neighbors.forEach((neighbor) => {
+          if (neighbor.entity && !isLowWallHit(neighbor)) neighbor.entity = null
+        })
+      }
     } else if (this.isCarpet()) {
       neighbors = this.container.platformMap.getNeighborsAllowEmpty(this.getRow(), this.getCol())
       neighbors.forEach((neighbor) => {
