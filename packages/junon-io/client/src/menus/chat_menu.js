@@ -57,15 +57,46 @@ class ChatMenu extends BaseMenu {
     this.game.sendToMatchmaker({ event: "RequestChatHistory", data: { region: region } })
   }
 
+  getLastReadKey() {
+    return "junon_global_last_read_" + this.game.main.region
+  }
+
+  getLastRead() {
+    try {
+      let value = localStorage.getItem(this.getLastReadKey())
+      return value === null ? null : parseInt(value)
+    } catch (e) {
+      return null
+    }
+  }
+
+  markGlobalRead() {
+    if (!this.latestGlobalTime) return
+    try {
+      localStorage.setItem(this.getLastReadKey(), String(this.latestGlobalTime))
+    } catch (e) {}
+  }
+
   onChatHistory(chatHistory) {
     this.chatHistory["global"].innerText = ""
 
+    let lastRead = this.getLastRead()
+    let unread = 0
+
     for (var i = 0; i < chatHistory.length; i++) {
       let chat = chatHistory[i]
-      this.createChatEntry("global", chat)
+      this.createChatEntry("global", chat, null, true) // true = loading history, don't count as unread
+      if (lastRead !== null && chat.time && chat.time > lastRead) unread++
     }
 
     this.chatHistory["global"].scrollTop = this.chatHistory["global"].scrollHeight
+
+    if (lastRead === null || unread === 0 || this.chatGroup === "global") {
+      // first visit, nothing new, or already viewing global: everything counts as read
+      this.clearUnreadCount("global")
+    } else {
+      document.querySelector(".global_chat_tab .chat_unread_count").innerText = unread
+    }
   }
 
   getTotalMessageCount() {
@@ -215,6 +246,8 @@ class ChatMenu extends BaseMenu {
   clearUnreadCount(chatGroup) {
     let chatTab = document.querySelector("." + chatGroup +  "_chat_tab")
     chatTab.querySelector(".chat_unread_count").innerText = ""
+
+    if (chatGroup === "global") this.markGlobalRead()
   }
 
   increaseUnreadCount(chatGroup) {
@@ -249,7 +282,7 @@ class ChatMenu extends BaseMenu {
     tooltip.style.top  = top  + "px"
   }
 
-  createChatEntry(chatGroup, messageObj,prefixList) {
+  createChatEntry(chatGroup, messageObj, prefixList, isHistory = false) {
     const chatHistory = this.chatHistory[chatGroup]
     const wasAtBottom = chatHistory.scrollTop + chatHistory.clientHeight >= chatHistory.scrollHeight - 100
     let chatMessage = document.createElement("div")
@@ -293,7 +326,12 @@ class ChatMenu extends BaseMenu {
       chatHistory.scrollTop = chatHistory.scrollHeight
     }
 
-    if (this.chatGroup !== chatGroup) {
+    if (chatGroup === "global" && messageObj.time) {
+      this.latestGlobalTime = messageObj.time
+      if (this.chatGroup === "global") this.markGlobalRead() // viewing global, so it's read
+    }
+
+    if (!isHistory && this.chatGroup !== chatGroup) {
       this.increaseUnreadCount(chatGroup)
     }
   }
