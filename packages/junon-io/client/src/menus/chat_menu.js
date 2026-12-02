@@ -66,6 +66,9 @@ class ChatMenu extends BaseMenu {
     }
 
     this.chatHistory["global"].scrollTop = this.chatHistory["global"].scrollHeight
+
+    // old history messages are not "new", so don't show the red unread badge for them
+    this.clearUnreadCount("global")
   }
 
   getTotalMessageCount() {
