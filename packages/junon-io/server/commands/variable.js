@@ -71,6 +71,7 @@ class Variable extends BaseCommand {
       case "list":
         let result = []
         for (let key in this.sector.eventHandler.variables) {
+          if (key === "variables") continue
           let value = this.sector.eventHandler.variables[key]
           result.push([key, value].join("="))
         }
@@ -89,13 +90,15 @@ class Variable extends BaseCommand {
 
         if (this.getReservedVariableNames()[key]) {
           caller.showChatError("Cannot use reserved variable name")
-        } else if (this.sector.eventHandler.hasReachedMaxVariableCount()) {
-          caller.showChatError("Reached max limit of 10000 variables")
         } else if (this.hasInvalidCharacter(key)) {
           caller.showChatError("Invalid variable name")
         } else if (key) {
-          this.sector.eventHandler.setVariable(key, value)
-          caller.showChatSuccess([key, value].join("="))
+          let error = this.sector.eventHandler.setVariable(key, value)
+          if (error) {
+            caller.showChatError(error)
+          } else {
+            caller.showChatSuccess([key, value].join("="))
+          }
         }
 
         break
