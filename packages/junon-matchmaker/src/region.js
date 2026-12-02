@@ -335,7 +335,7 @@ class Region {
   }
 
   onGlobalClientChat(data) {
-    let chatMessage = { username: data.username, message: data.message, uid: data.uid }
+    let chatMessage = { username: data.username, message: data.message, uid: data.uid, time: Date.now() }
     this.chatHistory.push(chatMessage)
 
     if (this.chatHistory.length > 100) {
