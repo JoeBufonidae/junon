@@ -283,7 +283,17 @@ class ChatMenu extends BaseMenu {
     }  else if (messageObj.status === "success") {
       chatContent.dataset.success = true
     } else if(messageObj.status === "hexcolor") {
-      chatContent.style.color ="#"+ messageObj.color
+      if (messageObj.segments) {
+        chatContent.innerText = ""
+        messageObj.segments.forEach((segment) => {
+          let part = document.createElement("span")
+          part.innerText = segment.text
+          if (segment.color) part.style.color = segment.color
+          chatContent.appendChild(part)
+        })
+      } else {
+        chatContent.style.color ="#"+ messageObj.color
+      }
     } else if(messageObj.status === "color") {
       chatContent.style.color = messageObj.color
     }
@@ -353,7 +363,23 @@ class ChatMenu extends BaseMenu {
     } else if (message.match(successRegex)) {
       return { status: "success", message: message.replace(successRegex, "") }
 
-    } else if (message.startsWith("%#")) { //regular expressions are consusing lol
+    } else if (/%(#[0-9a-fA-F]{3,8}|blue|red|green|yellow|brown|purple|pink|gray|orange|black|white)%/.test(message)) {
+      // one or more hex color codes anywhere in the message
+      const hexRegex = /%(#[0-9a-fA-F]{3,8}|blue|red|green|yellow|brown|purple|pink|gray|orange|black|white)%/g
+      const segments = []
+      let currentColor = null
+      let lastIndex = 0
+      let match
+      while ((match = hexRegex.exec(message)) !== null) {
+        const text = message.slice(lastIndex, match.index)
+        if (text) segments.push({ text: text, color: currentColor })
+        currentColor = match[1]
+        lastIndex = match.index + match[0].length
+      }
+      const rest = message.slice(lastIndex)
+      if (rest) segments.push({ text: rest, color: currentColor })
+      return { status: "hexcolor", message: segments.map((segment) => segment.text).join(""), segments: segments }
+    } else if (message.startsWith("%#")) {
         let colorEndIndex = message.indexOf("%", 2);
 
         if (colorEndIndex === -1) {
