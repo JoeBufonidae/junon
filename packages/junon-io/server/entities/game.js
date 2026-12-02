@@ -2066,6 +2066,17 @@ async setGameMode(gameMode) {
   }
 
   async join(socket, data) {
+    // FIX: ignore repeated join requests on a connection while one is still in progress
+    if (socket.isJoinPending) return
+    socket.isJoinPending = true
+    try {
+      await this.joinInner(socket, data)
+    } finally {
+      socket.isJoinPending = false
+    }
+  }
+
+  async joinInner(socket, data) {
     socket.gameId = this.id
     socket.locale = data.locale
 
@@ -2315,6 +2326,11 @@ async setGameMode(gameMode) {
 
     let player
 
+     // FIX: re-check capacity right before creating the player (earlier checks ran before the awaits)
+     if (this.sector.isFull()) {
+       this.getSocketUtil().emit(socket, "CantJoin", { message: "Colony Full" })
+       return
+     }
      player = new Player(socket, data, sectorToJoin)
      if (!this.creator && this.isCreatedByPlayer(player)) {
        if (!this.creatorUid) {
