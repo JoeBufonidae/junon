@@ -180,6 +180,8 @@ message MessageWrapper {
     RevitalizerActivate RevitalizerActivate = 184;
     VendingPriceChange VendingPriceChange = 185;
     SetZoom SetZoom = 189;
+     ClaimColony ClaimColony = 190;
+     ColonyClaimed ColonyClaimed = 191;
   }
 }
 
@@ -738,6 +740,15 @@ message TeamInvitation {
 
 message LeaveTeam {
   uint32 id = 1;
+}
+
+message ClaimColony {
+  string idToken = 1;
+}
+
+message ColonyClaimed {
+  bool success = 1;
+  string error = 2;
 }
 
 message LeaveGame {

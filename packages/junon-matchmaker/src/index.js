@@ -761,6 +761,8 @@ class MatchmakerServer {
             return res.end(JSON.stringify({ error: user.error }))
           }
 
+          Analytics.track("new_account", { anonId: body.anonId, source: body.source, idToken: true })
+
           let data = { success: true }
           res.end(JSON.stringify(data))
         } catch(e) {

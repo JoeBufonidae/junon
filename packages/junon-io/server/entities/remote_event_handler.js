@@ -4,6 +4,7 @@ const Protocol = require('../../common/util/protocol')
 const FirebaseAdminHelper = require("../util/firebase_admin_helper")
 const BadWordsFilter = require("../util/bad_words_filter")
 const SectorBanModel = require("junon-common/db/sector_ban")
+const SectorModel = require("junon-common/db/sector")
 class RemoteEventHandler {
   constructor(server) {
     this.server = server
@@ -546,6 +547,63 @@ class RemoteEventHandler {
       player.sector.findNewTeamSpawn([player])
     }
   }
+  async onClaimColony(player, data, socket) {
+    if (player.isClaimingColony) return
+    player.isClaimingColony = true
+
+    const reply = (success, error) => {
+      this.getSocketUtil().emit(socket, "ColonyClaimed", { success: success, error: error || "" })
+    }
+
+    try {
+      const game = player.game
+
+      if (player.isLoggedIn() || !game.isCreatedByAnonynmous() || !player.isSectorOwner() || game.isTutorial || game.isMiniGame()) {
+        reply(false, "This colony can't be saved to an account.")
+        return
+      }
+
+      if (!data || !data.idToken) {
+        reply(false, "Login could not be verified.")
+        return
+      }
+
+      const verified = await FirebaseAdminHelper.verifyIdToken(data.idToken)
+      const newUid = (verified && verified.uid) ? verified.uid : verified
+      if (!newUid || typeof newUid !== "string") {
+        reply(false, "Login could not be verified.")
+        return
+      }
+
+      const colonyCount = await SectorModel.count({ where: { creatorUid: newUid } })
+      if (colonyCount >= 20) {
+        reply(false, "Max Colony limit reached. Please delete your old colonies to create more space.")
+        return
+      }
+
+      const oldUid = player.getUid()
+      await SectorModel.update({ creatorUid: newUid }, { where: { uid: game.getSectorUid() } })
+
+      game.setCreatorUid(newUid)
+      player.uid = newUid
+      player.isAuthenticated = true
+
+      const team = player.getTeam()
+      if (team) {
+        if (team.creatorUid === oldUid) team.creatorUid = newUid
+        if (team.leaderUid === oldUid) team.leaderUid = newUid
+      }
+
+      LOG.info("[onClaimColony] colony " + game.getSectorUid() + " moved from " + oldUid + " to " + newUid)
+      reply(true)
+    } catch (e) {
+      LOG.error("[onClaimColony] " + (e && e.message))
+      reply(false, "Unable to save your colony to your account.")
+    } finally {
+      player.isClaimingColony = false
+    }
+  }
+
   onLeaveGame(player, data, socket) {
     let duration = player.getSessionDuration()
     LOG.info(player.name + " left game. session duration: " + Helper.stringifyTimeShort(duration))

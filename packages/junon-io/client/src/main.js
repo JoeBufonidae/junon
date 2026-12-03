@@ -695,6 +695,17 @@ class Main {
   }
 
   connectGame(url, cb) {
+    if (this.isGuestInOwnColony() && !this.guestLeaveApproved) {
+      this.showGuestLeaveWarning(() => {
+        this.guestLeaveApproved = true
+        this.connectGame(url, cb)
+      }, () => {
+        this.enableJoin()
+      })
+      return
+    }
+    this.guestLeaveApproved = false
+
     if (this.gameExplorer.isInGame()) {
       SocketUtil.emit("LeaveGame", {})
     }
@@ -1156,7 +1167,9 @@ class Main {
       idToken: idToken,
       uid: uid,
       username: username,
-      email: this.user.email
+      email: this.user.email,
+      anonId: this.getAnonId(),
+      source: this.signupSource || "homepage"
     }
 
     ClientHelper.httpPost(matchmakerUrl + "create_user", data, {
@@ -1170,6 +1183,8 @@ class Main {
             // success
             this.renderLoggedInUser(username)
             this.hideUsernameInputForm()
+            this.signupSource = null
+            this.claimColonyIfPending()
           }
         } catch(e) {
           document.getElementById("username_errors").innerText = "Unable to create user"
@@ -1882,6 +1897,73 @@ class Main {
   }
 
   onExitGameMenuBtnClick(e) {
+    this.pendingAfterClaim = null
+    if (this.game.isAnonymousGame() && this.game.isCreatedByPlayer()) {
+      this.showGuestLeaveWarning(this.doExitGame.bind(this), () => {})
+      return
+    }
+
+    this.doExitGame()
+  }
+
+  onGuestExitLoginClick(providerName) {
+    this.game.closeInGameMenu()
+    this.isClaimingColonyOnLogin = true
+    this.signupSource = "save_world"
+    FirebaseClientHelper.signIn(providerName)
+  }
+
+  onGuestLoginAborted() {
+    if (!this.isClaimingColonyOnLogin) return
+    this.isClaimingColonyOnLogin = false
+    this.signupSource = null
+    this.pendingAfterClaim = null
+    this.enableJoin()
+  }
+
+  async claimColonyIfPending() {
+    if (!this.isClaimingColonyOnLogin) return
+    this.isClaimingColonyOnLogin = false
+
+    if (!this.gameExplorer.isInGame()) return
+
+    let idToken = await this.getFirebaseIdToken()
+    SocketUtil.emit("ClaimColony", { idToken: idToken })
+  }
+
+  async refreshMyColonies() {
+    try {
+      let result = await this.getUserRecord(this.uid)
+      if (result && !result.error) {
+        this.userData = result
+        this.gameExplorer.addMyColonies(result.saves || [])
+      }
+    } catch(e) {}
+  }
+
+  async onColonyClaimed(data) {
+    if (data && data.success) {
+      await this.refreshMyColonies()
+      let next = this.pendingAfterClaim
+      this.pendingAfterClaim = null
+      if (next) {
+        next()
+      } else {
+        this.doExitGame()
+      }
+      return
+    }
+
+    let reason = (data && data.error) ? data.error : "Your colony could not be saved to your account."
+    this.game.confirmMenu.open({
+      message: reason + " If you leave now, the colony will be deleted. Leave anyway?",
+      cancelLabel: "Stay",
+      proceedLabel: "Leave",
+      proceedCallback: this.pendingAfterClaim || this.doExitGame.bind(this)
+    })
+  }
+
+  doExitGame() {
     SocketUtil.emit("LeaveGame", {})
 
     if (this.gameConnection) {
@@ -1912,6 +1994,63 @@ class Main {
     }
   }
 
+  showGuestLeaveWarning(onProceed, onStay) {
+    this.pendingAfterClaim = onProceed
+    this.game.confirmMenu.open({
+      message: "As a non-registered user, your colony would be deleted once you leave. Create an account to save your world. Do you want to proceed?",
+      cancelLabel: "Stay",
+      proceedLabel: "Leave",
+      proceedCallback: onProceed,
+      cancelCallback: onStay,
+      closeCallback: onStay,
+      extraLabel: "Create account & Save world",
+      loginMessage: "Create an account or sign in to save your colony",
+      loginCallback: this.onGuestExitLoginClick.bind(this)
+    })
+  }
+
+  isGuestInOwnColony() {
+    let game = this.game
+    if (!game || !game.sector || !game.player) return false
+    if (!this.gameExplorer.isInGame()) return false
+    return Boolean(game.isAnonymousGame() && game.isCreatedByPlayer())
+  }
+
+  onBeforeUnloadWarnGuest(e) {
+    try {
+      if (!this.isGuestInOwnColony()) return
+
+      // show our own warning right away, so it is still there if they cancel the browser prompt
+      this.onExitGameMenuBtnClick()
+
+      e.preventDefault()
+      e.returnValue = "Your colony will be deleted if you leave."
+      return e.returnValue
+    } catch(err) {}
+  }
+
+  onReloadKeyWarnGuest(e) {
+    try {
+      let key = (e.key || "").toLowerCase()
+      let isReloadKey = key === "f5" || ((e.metaKey || e.ctrlKey) && key === "r")
+      if (!isReloadKey) return
+      if (!this.isGuestInOwnColony()) return
+
+      e.preventDefault()
+      e.stopPropagation()
+      if (this.isReloadPending) return
+      this.isReloadPending = true
+
+      // show our window first, give it a moment to draw, then do the real reload
+      // so the browser's own "reload site?" popup appears on top of it
+      this.onExitGameMenuBtnClick()
+      setTimeout(() => {
+        this.isReloadPending = false
+        window.location.reload()
+      }, 150)
+    } catch(err) {}
+  }
+
   onGoogleLoginBtnClick() {
     FirebaseClientHelper.signIn("google")
   }
@@ -1921,6 +2060,8 @@ class Main {
   }
 
   initAuthentication() {
+    window.addEventListener("beforeunload", this.onBeforeUnloadWarnGuest.bind(this))
+    window.addEventListener("keydown", this.onReloadKeyWarnGuest.bind(this), true)
     document.querySelector(".google_login_btn").addEventListener("click", this.onGoogleLoginBtnClick.bind(this), true)
     document.querySelector(".facebook_login_btn").addEventListener("click", this.onFacebookLoginBtnClick.bind(this), true)
 
@@ -2004,6 +2145,7 @@ class Main {
         }
       } else {
         this.renderLoggedInUser(this.userData.username)
+        this.claimColonyIfPending()
         let saveEntries = this.userData.saves
         let favorites   = this.userData.favorites
         this.gameExplorer.addMyColonies(saveEntries)

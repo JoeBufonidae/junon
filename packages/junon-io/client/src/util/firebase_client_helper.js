@@ -61,6 +61,7 @@ class FirebaseClientHelper {
 
   static onSignInError(error) {
     let code = error && error.code
+    if (window.main && window.main.onGuestLoginAborted) window.main.onGuestLoginAborted()
     this.track(code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" ? "SignInCancelled" : "SignInFailed")
 
     document.querySelector("#login_btn").style.display = 'none'

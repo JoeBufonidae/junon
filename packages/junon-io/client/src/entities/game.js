@@ -1588,6 +1588,7 @@ class Game {
     SocketUtil.on("UpdateTeamHealth", this.onUpdateTeamHealth.bind(this))
     SocketUtil.on("EnterSector", this.onEnterSector.bind(this))
     SocketUtil.on("LeaveSector", this.onLeaveSector.bind(this))
+    SocketUtil.on("ColonyClaimed", this.onColonyClaimed.bind(this))
     SocketUtil.on("UpdateHomeArea", this.onUpdateHomeArea.bind(this))
     SocketUtil.on("AFK", this.onAFK.bind(this))
     SocketUtil.on("UpdateChunkRegion", this.onUpdateChunkRegion.bind(this))
@@ -2534,7 +2535,7 @@ class Game {
     window.addEventListener('resize', this.resizeCanvas.bind(this), false)
 
     let isOnIOS = navigator.userAgent.match(/iPad/i) || navigator.userAgent.match(/iPhone/i)
-    let unloadEvent = isOnIOS ? "pagehide" : "beforeunload"
+    let unloadEvent = "pagehide"
     window.addEventListener(unloadEvent, this.onBeforeUnload.bind(this), false)
 
     document.getElementById("manage_team_btn").addEventListener("click", this.onManageTeamBtnClick.bind(this), true)
@@ -4215,6 +4216,10 @@ arrow.style.setProperty('--arrow-color',realColor)
   onEnterSector(data) {
     this.showPlayerJoinGameMessage(data.player.name)
     this.sector.syncWithServerForGroups(["players"], { players: [data.player] })
+  }
+
+  onColonyClaimed(data) {
+    this.main.onColonyClaimed(data)
   }
 
   onLeaveSector(data) {
