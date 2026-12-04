@@ -1,0 +1,33 @@
+{
+  "version": "v0.8.6.alpha",
+  "date": "December 4, 2026",
+  "title": "Better Door Protection, Last Online, Command Block Upgrades, and Bug Fixes - by BigTforLife",
+  "content": {
+    "features": [
+      "Sealed doors and keypad doors now protect the walls, windows, low walls, cages and ventilators in their room from being deconstructed by other players",
+      "Guests leaving a colony now get a warning, with the option to create an account and save the world",
+      "The profile menu now shows when a player was last online",
+      "The world list now shows the game mode",
+      "Chat messages from /chat now support multiple color codes",
+      "Command blocks now support {function(arguements)} syntax and nested {{var}name} variables ",
+      "Command block variables now use a 25 MB per-world budget instead of a fixed count and length limit, and variable lookups are faster",
+      "Ventilators now connect to walls like windows do",
+      "Worlds larger than 512x512 tiles now refuse to load",
+      "Updated the barrel length of the rocket launcher and pistol, and reduced the katana range",
+      "Decreased the neon sign crafting cost"
+    ],
+    "bugs": [
+      "Firing with the barrel against a structure is now blocked without using ammo and shows a Barrel Obstructed warning",
+      "Fixed the friends menu freezing with a lot of friends (rows now load in batches)",
+      "Fixed FOV not updating when walls or doors are placed or destroyed",
+      "Fixed players not appearing in FOV after /tp until they moved",
+      "Fixed holes in FOV at long range",
+      "Fixed /stat health not displaying correctly and players showing fake health loss in FOV after their max health changed",
+      "Fixed the global chat unread icon showing for old messages when joining a world",
+      "Fixed players being joined into a world hundreds of times at once, going past the player limit",
+      "Fixed regular walls and windows joining low walls",
+      "Fixed naturally peaceful mobs with a hostile tag not attacking players",
+      "Fixed a niche raycast bug"
+    ]
+  }
+}
