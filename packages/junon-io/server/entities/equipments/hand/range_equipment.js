@@ -71,17 +71,30 @@ class RangeEquipment extends HandEquipment {
     return this.getConstants().stats.burstTimeout || 0
   }
   
-  shoot(user, targetEntity) {
+  getSourcePoint(user) {
     const biasX = this.getProjectileBiasByX()
     const biasY = this.getProjectileBiasByY()
     const barrelLength = this.getProjectileBiasBarrelLength()
-    
+
     const angle = user.getRadAngle()
-    
+
     const rotatedBiasX = biasX * Math.cos(angle) - biasY * Math.sin(angle)
     const rotatedBiasY = biasX * Math.sin(angle) + biasY * Math.cos(angle)
-    
-    const sourcePoint = user.game.pointFromDistance(user.getX() + rotatedBiasX, user.getY() + rotatedBiasY, Constants.tileSize * barrelLength, user.getRadAngle())
+
+    return user.game.pointFromDistance(user.getX() + rotatedBiasX, user.getY() + rotatedBiasY, Constants.tileSize * barrelLength, user.getRadAngle())
+  }
+
+  hasAmmo(user) {
+    if (user.hasInfiniteAmmo()) return true
+    return !!user.inventory.search(this.getAmmoType())
+  }
+
+  isBarrelObstructed(user) {
+    return this.isObstructed(user, this.getSourcePoint(user))
+  }
+
+  shoot(user, targetEntity) {
+    const sourcePoint = this.getSourcePoint(user)
 
     if (this.isObstructed(user, sourcePoint)) {
       return
@@ -101,6 +114,20 @@ class RangeEquipment extends HandEquipment {
   }
   
   use(user, targetEntity) {
+    if (!this.hasAmmo(user)) {
+      if (typeof user.showError === "function") {
+        user.showError("Ammo Required")
+      }
+      return false
+    }
+
+    if (this.isBarrelObstructed(user)) {
+      if (typeof user.showError === "function") {
+        user.showError("Barrel Obstructed")
+      }
+      return false
+    }
+
     if (this.usesShellOrMagazine()) {
       if (!this.checkForAmmo(user)) { return false }
     }
