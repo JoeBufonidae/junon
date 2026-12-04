@@ -740,11 +740,11 @@ class Grid {
     // step 3: find stepX, stepY
     stepX = this.tileSize * directionX
     stepY = stepX * slope
-    let stepDistance = Math.abs(stepX / Math.cos(radian))
-    let currCol = Math.floor(y1 / this.tileSize)
+    let stepDistance = Helper.distance(0, 0, stepX, stepY)
+    let currCol = Math.floor(x1 / this.tileSize)
     let maxXSteps = directionX === -1 ? currCol : this.COLUMN_COUNT - currCol
     let iteration = 0
-    let extension = 0
+    let extension = Helper.distance(x1, y1, intersection[0], intersection[1])
     let distance = 0
 
     // step 4: check for grid intersections
@@ -758,7 +758,7 @@ class Grid {
       }
     }
 
-    while (iteration < maxXSteps && (extension + stepDistance < maxLength)) {
+    while (iteration < maxXSteps && extension < maxLength) {
       iteration += 1
       distance += Helper.distance(0, 0, stepX, stepY)
 
@@ -827,11 +827,11 @@ class Grid {
     // step 3: find stepX, stepY
     stepY = this.tileSize * directionY
     stepX = stepY / slope
-    let stepDistance = Math.abs(stepX / Math.cos(radian))
-    let currRow = Math.floor(x1 / this.tileSize)
+    let stepDistance = Helper.distance(0, 0, stepX, stepY)
+    let currRow = Math.floor(y1 / this.tileSize)
     let maxYSteps = directionY === -1 ? currRow : this.ROW_COUNT - currRow
     let iteration = 0
-    let extension = 0
+    let extension = Helper.distance(x1, y1, intersection[0], intersection[1])
     let distance = 0
 
     // step 4: check for grid intersections
@@ -845,7 +845,7 @@ class Grid {
       }
     }
 
-    while (iteration < maxYSteps && (extension + stepDistance < maxLength)) {
+    while (iteration < maxYSteps && extension < maxLength) {
       iteration += 1
       distance += Helper.distance(0, 0, stepX, stepY)
 

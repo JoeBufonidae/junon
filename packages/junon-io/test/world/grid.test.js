@@ -274,6 +274,65 @@ describe('raycast', () => {
     expect(entities).toContain(wall)
   })
 
+  test('rightward raycasts continue based on the source column, not row', () => {
+    const grid = new Grid('structure', {}, 8, 8)
+    const wall = makeEntity('wall')
+    grid.set({ row: 6, col: 4, value: wall })
+
+    const hits = grid.raycast(TILE * 1.5, TILE * 6.5, TILE * 6.5, TILE * 6.5)
+
+    expect(hits.map((hit) => hit.entity)).toContain(wall)
+  })
+
+  test('rightward raycasts check the final tile crossed within the ray length', () => {
+    const grid = new Grid('structure', {}, 8, 8)
+    const wall = makeEntity('wall')
+    grid.set({ row: 1, col: 3, value: wall })
+    const sourceX = TILE - 1
+    const sourceY = TILE * 1.5
+    const targetX = sourceX + TILE * 2.5
+
+    const hits = grid.raycast(sourceX, sourceY, targetX, sourceY, TILE * 2.5)
+
+    expect(hits.map((hit) => hit.entity)).toContain(wall)
+  })
+
+  test('downward raycasts check the final tile crossed within the ray length', () => {
+    const grid = new Grid('structure', {}, 8, 8)
+    const wall = makeEntity('wall')
+    grid.set({ row: 3, col: 1, value: wall })
+    const sourceX = TILE * 1.5
+    const sourceY = TILE - 1
+    const targetY = sourceY + TILE * 2.5
+
+    const hits = grid.raycastHorizontal(sourceX, sourceY, sourceX, targetY, TILE * 2.5)
+
+    expect(hits.map((hit) => hit.entity)).toContain(wall)
+  })
+
+  test('vertical raycasts do not report obstacles beyond the ray length', () => {
+    const grid = new Grid('structure', {}, 8, 8)
+    const wall = makeEntity('wall')
+    grid.set({ row: 5, col: 3, value: wall })
+    const sourceX = TILE * 3.5
+    const sourceY = TILE * 1.5
+    const targetY = sourceY + TILE * 2.5
+
+    const hits = grid.raycast(sourceX, sourceY, sourceX, targetY, TILE * 2.5)
+
+    expect(hits.map((hit) => hit.entity)).not.toContain(wall)
+  })
+
+  test('downward raycasts continue based on the source row, not column', () => {
+    const grid = new Grid('structure', {}, 8, 8)
+    const wall = makeEntity('wall')
+    grid.set({ row: 4, col: 6, value: wall })
+
+    const hits = grid.raycastHorizontal(TILE * 6.5, TILE * 1.5, TILE * 6.75, TILE * 6.5)
+
+    expect(hits.map((hit) => hit.entity)).toContain(wall)
+  })
+
   test('a penetrable building does not block the ray from continuing', () => {
     const grid = new Grid('structure', {}, 5, 5)
     const glassWall = makeEntity('glass', { isBuilding: () => true, isPenetrable: () => true })
