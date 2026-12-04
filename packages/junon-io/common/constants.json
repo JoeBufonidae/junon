@@ -3697,7 +3697,7 @@
       "cost": {
         "gold": 250
       },
-      "projectileBarrelLength": 2,
+      "projectileBarrelLength": 1.5,
       "stats": {
         "range": 512,
         "damage": 20,
@@ -3906,7 +3906,7 @@
         "gold": 700
       },
       "projectileBiasByY": 7,
-      "projectileBarrelLength": 3.46875,
+      "projectileBarrelLength": 3.5,
       "stats": {
         "range": 512,
         "damage": 10,
@@ -3952,7 +3952,7 @@
       "cost": {
         "gold": 900
       },
-      "projectileBarrelLength": 0.71875,
+      "projectileBarrelLength": 2,
       "stats": {
         "range": 768,
         "damage": 25,
@@ -4348,9 +4348,9 @@
       "isAnimatable": true,
       "stats": {
         "damage": 15,
-        "range": 64,
-        "attackRadius": 64,
-        "meleeRange": 64
+        "range": 48,
+        "attackRadius": 48,
+        "meleeRange": 48
       },
       "requirements": {
         "IronBar": 50,
