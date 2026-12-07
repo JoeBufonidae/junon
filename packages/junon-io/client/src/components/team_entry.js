@@ -83,6 +83,7 @@ class TeamEntry {
   joinColony() {
     this.main.recordColonyVisit()
     let ip = this.getIp()
+    this.main.trackJoin("world_list", this.getSectorId())
     this.gameExplorer.requestGame(ip, { sectorId: this.getSectorId(), teamId: this.data.id })
   }
 

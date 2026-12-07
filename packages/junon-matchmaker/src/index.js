@@ -1456,6 +1456,30 @@ class MatchmakerServer {
     func()
   }
 
+  async trackJoinWorld(data) {
+    try {
+      if (!data || typeof data.sectorId !== "string" || data.sectorId.length > 40) return
+      let anon = data.anonId
+      if (typeof anon !== "string" || anon.length !== 36) return
+      if (!this._joinTrackAt || this._joinTrackCount > 5000) {
+        this._joinTrackAt = {}
+        this._joinTrackCount = 0
+      }
+      let now = Date.now()
+      if (this._joinTrackAt[anon] && now - this._joinTrackAt[anon] < 2000) return
+      if (!this._joinTrackAt[anon]) this._joinTrackCount += 1
+      this._joinTrackAt[anon] = now
+      let info = Object.assign({}, data)
+      let sectorModel = await SectorModel.findOne({ where: { uid: data.sectorId }, attributes: ["gameMode", "isPrivate"] })
+      if (sectorModel) {
+        info.gameMode = sectorModel.gameMode || "none"
+        info.isPrivate = !!sectorModel.isPrivate
+      }
+      delete info.sectorId
+      Analytics.track("join_world", info)
+    } catch (e) {}
+  }
+
   handlePlayerMessage(socket, message) {
     try {
       let json = JSON.parse(message)
@@ -1468,6 +1492,9 @@ class MatchmakerServer {
         // ping
         case "1":
           this.onPing(data, socket)
+          break
+        case "JoinWorld":
+          this.trackJoinWorld(data)
           break
         case "Visit":
         case "LoginStarted":

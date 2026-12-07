@@ -662,6 +662,15 @@ class Main {
     return window.location.host.split('.')[0]
   }
 
+  trackJoin(via, sectorId) {
+    try {
+      let data = { via: via }
+      if (typeof sectorId === "string") data.sectorId = sectorId
+      if (this.isLoggedIn()) data.loggedIn = true
+      this.sendToMatchmaker({ event: "JoinWorld", data: data })
+    } catch (e) {}
+  }
+
   requestGame(url, options = {}) {
     if (!url) return
 
@@ -1826,7 +1835,7 @@ class Main {
     let matchmakerSocket = this.getMatchmakerSocket()
     if (matchmakerSocket.readyState !== WebSocket.OPEN) return
 
-    if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed"].indexOf(json.event) !== -1) {
+    if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed", "JoinWorld"].indexOf(json.event) !== -1) {
       let anonId = this.getAnonId()
       if (anonId) json.data = Object.assign({}, json.data, { anonId: anonId })
     }

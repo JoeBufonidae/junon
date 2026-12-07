@@ -29,12 +29,19 @@ class SectorEntry {
       })
       return
     } else {
-      this.gameExplorer.requestGame(ip, options)
+      this.trackedRequestGame(ip, options)
     }
   }
 
   onSkipTutorial(ip, options) {
     Cookies.set('tutorial_done', true)  
+    this.trackedRequestGame(ip, options)
+  }
+
+  trackedRequestGame(ip, options) {
+    try {
+      this.gameExplorer.main.trackJoin("sector_list", this.getId())
+    } catch (e) {}
     this.gameExplorer.requestGame(ip, options)
   }
 
