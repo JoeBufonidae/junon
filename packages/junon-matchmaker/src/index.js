@@ -300,6 +300,7 @@ class MatchmakerServer {
   }
 
   onPlayerDisconnect(socket) {
+    this.endSiteSession(socket)
     try {
       this.forEachEnvironment((environment) => {
         environment.forEachRegion((region) => {
@@ -1480,13 +1481,82 @@ class MatchmakerServer {
     } catch (e) {}
   }
 
+  startPlaySession(data) {
+    try {
+      if (!data || typeof data.sessionId !== "string" || !data.sessionId || typeof data.host !== "string") return
+      this.playSessions = this.playSessions || {}
+      this._playStarts = (this._playStarts || 0) + 1
+      if (this._playStarts % 200 === 0) {
+        let cutoff = Date.now() - 24 * 3600 * 1000
+        for (let k of Object.keys(this.playSessions)) {
+          if (this.playSessions[k].start < cutoff) delete this.playSessions[k]
+        }
+      }
+      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host }
+    } catch (e) {}
+  }
+
+  endPlaySession(data) {
+    try {
+      if (!data || !this.playSessions) return
+      let key = data.host + "|" + data.sessionId
+      let s = this.playSessions[key]
+      if (!s) return
+      delete this.playSessions[key]
+      this.logPlaySession(s, data.loggedIn === true, data.awaySeconds)
+    } catch (e) {}
+  }
+
+  endPlaySessionsForHost(host) {
+    try {
+      if (!host || !this.playSessions) return
+      for (let key of Object.keys(this.playSessions)) {
+        let s = this.playSessions[key]
+        if (s.host === host) {
+          delete this.playSessions[key]
+          this.logPlaySession(s, false)
+        }
+      }
+    } catch (e) {}
+  }
+
+  async logPlaySession(s, loggedIn, away) {
+    try {
+      let seconds = (Date.now() - s.start) / 1000 - (typeof away === "number" && away > 0 && away < 86400 ? away : 0)
+      if (seconds < 1 || seconds > 86400) return
+      let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true }
+      if (typeof s.sectorUid === "string" && s.sectorUid.length > 0 && s.sectorUid.length <= 40) {
+        let sectorModel = await SectorModel.findOne({ where: { uid: s.sectorUid }, attributes: ["gameMode", "isPrivate"] })
+        if (sectorModel) {
+          info.gameMode = sectorModel.gameMode || "none"
+          info.isPrivate = !!sectorModel.isPrivate
+        }
+      }
+      Analytics.track("play", info)
+    } catch (e) {}
+  }
+
+  endSiteSession(socket) {
+    try {
+      if (!socket || !socket.visitStart || typeof socket.anonId !== "string") return
+      let seconds = (Date.now() - socket.visitStart) / 1000
+      socket.visitStart = null
+      if (seconds < 1 || seconds > 86400) return
+      Analytics.track("site", { anonId: socket.anonId, seconds: seconds, loggedIn: !!socket.uid })
+    } catch (e) {}
+  }
+
   handlePlayerMessage(socket, message) {
     try {
       let json = JSON.parse(message)
       let data = json.data
 
-      const trackNames = { Visit: "visit", NewColony: "new_colony", BootSector: "boot_sector", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed" }
+      const trackNames = { Visit: "visit", NewColony: "new_colony", BootSector: "boot_sector", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed", NewGameClicked: "new_game_clicked" }
       if (Object.prototype.hasOwnProperty.call(trackNames, json.event) && data) Analytics.track(trackNames[json.event], data)
+      if (json.event === "Visit" && data && typeof data.anonId === "string" && !socket.visitStart) {
+        socket.anonId = data.anonId
+        socket.visitStart = Date.now()
+      }
 
       switch (json.event) {
         // ping
@@ -1497,6 +1567,7 @@ class MatchmakerServer {
           this.trackJoinWorld(data)
           break
         case "Visit":
+        case "NewGameClicked":
         case "LoginStarted":
         case "LoginCompleted":
         case "SignInCancelled":
@@ -1635,6 +1706,7 @@ class MatchmakerServer {
   }
 
   onPlayerJoin(data, socket) {
+    this.startPlaySession(data)
     let playerIdentifier = [data.playerRemoteAddress, data.fingerprint].join("-")
     this.onlinePlayersByIp[playerIdentifier] = true
     this.onlinePlayersByHost[data.host] = this.onlinePlayersByHost[data.host] || {}
@@ -1647,6 +1719,7 @@ class MatchmakerServer {
   }
 
   onPlayerLeave(data, socket) {
+    this.endPlaySession(data)
     let playerIdentifier = [data.playerRemoteAddress, data.fingerprint].join("-")
 
      // let sector = this.getSector(data)   
@@ -1907,6 +1980,7 @@ class MatchmakerServer {
   onGameServerDisconnect(socket) {
     try {
       delete this.gameServerSockets[socket.host]
+      this.endPlaySessionsForHost(socket.host)
 
       let region = this.getRegion({ region: socket.region })
       if (region && socket.host) {

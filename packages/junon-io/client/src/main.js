@@ -1698,6 +1698,7 @@ class Main {
   }
 
   onDefaultPlayBtnClick(e) {
+    this.sendToMatchmaker({ event: "NewGameClicked", data: {} })
     this.onNewColonyLaunchBtnClick()
   }
 
@@ -1835,7 +1836,7 @@ class Main {
     let matchmakerSocket = this.getMatchmakerSocket()
     if (matchmakerSocket.readyState !== WebSocket.OPEN) return
 
-    if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed", "JoinWorld"].indexOf(json.event) !== -1) {
+    if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed", "JoinWorld", "NewGameClicked"].indexOf(json.event) !== -1) {
       let anonId = this.getAnonId()
       if (anonId) json.data = Object.assign({}, json.data, { anonId: anonId })
     }

@@ -666,6 +666,7 @@ class Game {
   }
 
   addDisconnectedPlayer(player) {
+    if (!player.disconnectedAtMs) player.disconnectedAtMs = Date.now()
     this.disconnectedPlayers[player.id] = player
   }
 
@@ -762,6 +763,10 @@ class Game {
 
     delete this.leavingPlayers[player.id]
     player.resetDisconnection()
+    if (player.disconnectedAtMs) {
+      player.disconnectedTotalMs = (player.disconnectedTotalMs || 0) + (Date.now() - player.disconnectedAtMs)
+      player.disconnectedAtMs = null
+    }
     delete this.disconnectedPlayers[player.id]
 
     // register new socket id

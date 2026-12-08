@@ -101,6 +101,7 @@ class RemoteEventHandler {
       socket.screenWidth = data.screenWidth
       socket.screenHeight = data.screenWidth
       socket.sessionId    = data.sessionId
+      if (typeof data.anonId === "string") socket.anonId = data.anonId.slice(0, 40)
       if (data.sectorId) {
         let game
         if (data.sectorId === 'test_bot') {

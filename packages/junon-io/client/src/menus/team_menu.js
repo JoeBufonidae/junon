@@ -2114,6 +2114,10 @@ class TeamMenu extends BaseMenu {
   buildRoleSelect(member) {
     let roleSelection = "<select class='member_role_select ui_select'>"
 
+    if (!this.game.roles[member.roleType]) {
+      roleSelection += "<option value='' disabled selected>No role</option>"
+    }
+
     for (let roleId in this.game.roles) {
       let role = this.game.roles[roleId]
       let option = this.buildOption(member, role.id, role.name)
@@ -2140,7 +2144,7 @@ class TeamMenu extends BaseMenu {
 
       let actionBtns = ""
 
-      let roleName = this.game.roles[member.roleType] && this.game.roles[member.roleType].name
+      let roleName = (this.game.roles[member.roleType] && this.game.roles[member.roleType].name) || "No role"
       let roleLabel = `<span class='member_role'>${roleName.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`
 
       let roleSelection = this.buildRoleSelect(member)

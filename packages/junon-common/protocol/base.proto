@@ -1252,6 +1252,7 @@ message RequestGame {
   bool   isNewTeam = 10;
   string fingerprint = 11;
   string uid = 12;
+  string anonId = 13;
 }
 
 message JoinGame {

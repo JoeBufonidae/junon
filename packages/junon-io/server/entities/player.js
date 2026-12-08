@@ -50,6 +50,18 @@ const WalkthroughManager = require("./walkthrough_manager")
 const xss = require("xss")
 const Badges = require('./badges/index')
 
+// Stand-in for a player whose saved role no longer exists on their team.
+// Can't do anything, can't be edited or deleted.
+const NULL_ROLE = Object.freeze({
+  id: null,
+  name: "No role",
+  permissions: Object.freeze({}),
+  isAllowedTo() { return false },
+  isReserved() { return true },
+  canBeDeleted() { return false },
+  hasKit() { return false },
+})
+
 class Player extends BaseEntity {
 
   constructor(socket, data, sector) {
@@ -61,6 +73,7 @@ class Player extends BaseEntity {
     this.sessionId = socket.sessionId
     this.remoteAddress = Helper.getSocketRemoteAddress(socket)
     this.fingerprint = data.fingerprint
+    this.anonId = typeof socket.anonId === "string" ? socket.anonId : (typeof data.anonId === "string" ? data.anonId.slice(0, 40) : null)
     this.zoomLevel = 1
     this.minZoom = 0.5
     this.maxZoom = 3
@@ -588,11 +601,9 @@ class Player extends BaseEntity {
     }
 
     if (data.roleType) {
-      if (this.team.getRole(data.roleType)) {
-        this.roleType = data.roleType
-      } else {
-        this.roleType = Team.GuestRoleType
-      }
+      // keep the saved role even if the team no longer has it;
+      // getRole() gives such players a "No role" with no permissions
+      this.roleType = data.roleType
     } else if (!this.roleType) {
       this.roleType = Team.GuestRoleType
     }
@@ -807,7 +818,10 @@ class Player extends BaseEntity {
         fingerprint: this.fingerprint,
         host: this.game.server.getHost(),
         region: this.game.getRegion(),
-        sectorUid: this.game.sectorUid
+        sectorUid: this.game.sectorUid,
+        sessionId: this.sessionId,
+        anonId: this.anonId,
+        loggedIn: this.isLoggedIn()
       }
     })
   }
@@ -2014,7 +2028,7 @@ class Player extends BaseEntity {
 
   getRole() {
     if (!this.getTeam()) return null
-    return this.getTeam().getRole(this.roleType)
+    return this.getTeam().getRole(this.roleType) || NULL_ROLE
   }
 
   getRoleForType(roleType) {
@@ -5185,7 +5199,11 @@ class Player extends BaseEntity {
         fingerprint: this.fingerprint,
         host: this.game.server.getHost(),
         region: this.game.getRegion(),
-        sectorUid: this.game.sectorUid
+        sectorUid: this.game.sectorUid,
+        sessionId: this.sessionId,
+        anonId: this.anonId,
+        loggedIn: this.isLoggedIn(),
+        awaySeconds: this.getAwaySeconds()
       }
     })
 
@@ -5773,6 +5791,12 @@ class Player extends BaseEntity {
   getArmorEquipment() {
     let item = this.equipments.get(Protocol.definition().EquipmentRole.Armor)
     return item && item.instance
+  }
+
+  getAwaySeconds() {
+    let ms = this.disconnectedTotalMs || 0
+    if (this.disconnectedAtMs) ms += Date.now() - this.disconnectedAtMs
+    return Math.round(ms / 1000)
   }
 
   getSessionDuration() {

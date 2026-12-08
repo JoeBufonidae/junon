@@ -3194,6 +3194,7 @@ class Game {
     }
 
     if (options.sectorId) data["sectorId"] = options.sectorId
+    try { data["anonId"] = this.main.getAnonId() } catch (e) {}
     if (options.isNewTeam) data["isNewTeam"] = true
 
     const url = this.main.getBrowserHref()
