@@ -86,6 +86,7 @@ class RangeEquipment extends HandEquipment {
 
   hasAmmo(user) {
     if (user.hasInfiniteAmmo()) return true
+    if (this.checkForAmmo !== RangeEquipment.prototype.checkForAmmo) return true
     return !!user.inventory.search(this.getAmmoType())
   }
 
