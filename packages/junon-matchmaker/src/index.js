@@ -1457,6 +1457,31 @@ class MatchmakerServer {
     func()
   }
 
+  async trackBootSector(data) {
+    try {
+      let anon = data.anonId
+      if (typeof anon !== "string" || anon.length !== 36) return
+      if (!this._bootTrackAt || this._bootTrackCount > 5000) {
+        this._bootTrackAt = {}
+        this._bootTrackCount = 0
+      }
+      let now = Date.now()
+      let recent = this._bootTrackAt[anon] && now - this._bootTrackAt[anon] < 2000
+      if (!this._bootTrackAt[anon]) this._bootTrackCount += 1
+      this._bootTrackAt[anon] = now
+      let info = Object.assign({}, data)
+      if (!recent && typeof data.sectorId === "string" && data.sectorId.length > 0 && data.sectorId.length <= 40) {
+        let sectorModel = await SectorModel.findOne({ where: { uid: data.sectorId }, attributes: ["gameMode", "isPrivate"] })
+        if (sectorModel) {
+          info.gameMode = sectorModel.gameMode || "none"
+          info.isPrivate = !!sectorModel.isPrivate
+        }
+      }
+      delete info.sectorId
+      Analytics.track("boot_sector", info)
+    } catch (e) {}
+  }
+
   async trackJoinWorld(data) {
     try {
       if (!data || typeof data.sectorId !== "string" || data.sectorId.length > 40) return
@@ -1558,8 +1583,9 @@ class MatchmakerServer {
       let json = JSON.parse(message)
       let data = json.data
 
-      const trackNames = { Visit: "visit", NewColony: "new_colony", BootSector: "boot_sector", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed", NewGameClicked: "new_game_clicked" }
+      const trackNames = { Visit: "visit", NewColony: "new_colony", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed", NewGameClicked: "new_game_clicked" }
       if (Object.prototype.hasOwnProperty.call(trackNames, json.event) && data) Analytics.track(trackNames[json.event], json.event === "Visit" ? Object.assign({}, data, { online: this.getTotalOnlineCount(), worlds: this.getTotalWorldCount() }) : data)
+      if (json.event === "BootSector" && data) this.trackBootSector(data)
       if (json.event === "Visit" && data && typeof data.anonId === "string" && !socket.visitStart) {
         socket.anonId = data.anonId
         socket.visitStart = Date.now()

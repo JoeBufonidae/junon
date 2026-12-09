@@ -33,6 +33,10 @@ function track(event, data) {
       if (["peaceful", "survival", "hardcore", "pvp", "none"].indexOf(data.gameMode) !== -1) row.g = data.gameMode
       if (data.isPrivate === true) row.p = true
     }
+    if (event === "boot_sector") {
+      if (["peaceful", "survival", "hardcore", "pvp", "none"].indexOf(data.gameMode) !== -1) row.g = data.gameMode
+      if (data.isPrivate === true) row.p = true
+    }
     if (event === "play" || event === "site") {
       if (typeof data.seconds === "number" && data.seconds >= 0 && data.seconds <= 86400) row.d = Math.round(data.seconds)
       if (["peaceful", "survival", "hardcore", "pvp", "none"].indexOf(data.gameMode) !== -1) row.g = data.gameMode
