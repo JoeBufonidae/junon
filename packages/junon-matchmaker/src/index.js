@@ -1492,7 +1492,14 @@ class MatchmakerServer {
           if (this.playSessions[k].start < cutoff) delete this.playSessions[k]
         }
       }
-      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host }
+      let others = 0
+      if (typeof data.sectorUid === "string" && data.sectorUid) {
+        for (let k of Object.keys(this.playSessions)) {
+          let o = this.playSessions[k]
+          if (o.host === data.host && o.sectorUid === data.sectorUid) others++
+        }
+      }
+      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host, others: others }
     } catch (e) {}
   }
 
@@ -1524,7 +1531,7 @@ class MatchmakerServer {
     try {
       let seconds = (Date.now() - s.start) / 1000 - (typeof away === "number" && away > 0 && away < 86400 ? away : 0)
       if (seconds < 1 || seconds > 86400) return
-      let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true }
+      let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true, others: s.others }
       if (typeof s.sectorUid === "string" && s.sectorUid.length > 0 && s.sectorUid.length <= 40) {
         let sectorModel = await SectorModel.findOne({ where: { uid: s.sectorUid }, attributes: ["gameMode", "isPrivate"] })
         if (sectorModel) {
