@@ -1546,17 +1546,18 @@ class MatchmakerServer {
         let s = this.playSessions[key]
         if (s.host === host) {
           delete this.playSessions[key]
-          this.logPlaySession(s, false)
+          this.logPlaySession(s, false, 0, true)
         }
       }
     } catch (e) {}
   }
 
-  async logPlaySession(s, loggedIn, away) {
+  async logPlaySession(s, loggedIn, away, serverEnded) {
     try {
       let seconds = (Date.now() - s.start) / 1000 - (typeof away === "number" && away > 0 && away < 86400 ? away : 0)
       if (seconds < 1 || seconds > 86400) return
       let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true, others: s.others }
+      if (serverEnded === true) info.serverEnded = true
       if (typeof s.sectorUid === "string" && s.sectorUid.length > 0 && s.sectorUid.length <= 40) {
         let sectorModel = await SectorModel.findOne({ where: { uid: s.sectorUid }, attributes: ["gameMode", "isPrivate"] })
         if (sectorModel) {
