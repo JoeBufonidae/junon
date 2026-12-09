@@ -1552,7 +1552,7 @@ class MatchmakerServer {
       let data = json.data
 
       const trackNames = { Visit: "visit", NewColony: "new_colony", BootSector: "boot_sector", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed", NewGameClicked: "new_game_clicked" }
-      if (Object.prototype.hasOwnProperty.call(trackNames, json.event) && data) Analytics.track(trackNames[json.event], data)
+      if (Object.prototype.hasOwnProperty.call(trackNames, json.event) && data) Analytics.track(trackNames[json.event], json.event === "Visit" ? Object.assign({}, data, { online: this.getTotalOnlineCount(), worlds: this.getTotalWorldCount() }) : data)
       if (json.event === "Visit" && data && typeof data.anonId === "string" && !socket.visitStart) {
         socket.anonId = data.anonId
         socket.visitStart = Date.now()
@@ -2135,6 +2135,17 @@ class MatchmakerServer {
     for (let regionName in environment.regions) {
       let region = environment.regions[regionName]
       total += region.getPlayerCount()
+    }
+
+    return total
+  }
+
+  getTotalWorldCount() {
+    let total = 0
+
+    let environment = this.getEnvironment()
+    for (let regionName in environment.regions) {
+      total += environment.regions[regionName].getSectorCount()
     }
 
     return total

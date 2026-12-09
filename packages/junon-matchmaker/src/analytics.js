@@ -25,6 +25,8 @@ function track(event, data) {
     if (data.isTutorial) row.tut = true
     if (data.source === "homepage" || data.source === "save_world") row.s = data.source
     if (typeof data.region === "string") row.r = data.region.slice(0, 16)
+    if (event === "visit" && typeof data.online === "number" && data.online >= 0) row.o = Math.min(Math.round(data.online), 100000)
+    if (event === "visit" && typeof data.worlds === "number" && data.worlds >= 0) row.w = Math.min(Math.round(data.worlds), 100000)
     if (event === "join_world") {
       if (data.via === "world_list" || data.via === "sector_list") row.v = data.via
       if (["peaceful", "survival", "hardcore", "pvp", "none"].indexOf(data.gameMode) !== -1) row.g = data.gameMode
