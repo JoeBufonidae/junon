@@ -1839,6 +1839,7 @@ class Main {
     if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed", "JoinWorld", "NewGameClicked"].indexOf(json.event) !== -1) {
       let anonId = this.getAnonId()
       if (anonId) json.data = Object.assign({}, json.data, { anonId: anonId })
+      if (typeof this.sessionId === "string" && this.sessionId) json.data = Object.assign({}, json.data, { visitId: this.sessionId })
     }
 
     matchmakerSocket.send(JSON.stringify(json))

@@ -1524,7 +1524,7 @@ class MatchmakerServer {
           if (o.host === data.host && o.sectorUid === data.sectorUid) others++
         }
       }
-      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host, others: others }
+      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host, others: others, visitId: data.sessionId, loggedIn: data.loggedIn === true }
     } catch (e) {}
   }
 
@@ -1546,7 +1546,7 @@ class MatchmakerServer {
         let s = this.playSessions[key]
         if (s.host === host) {
           delete this.playSessions[key]
-          this.logPlaySession(s, false, 0, true)
+          this.logPlaySession(s, s.loggedIn === true, 0, true)
         }
       }
     } catch (e) {}
@@ -1558,6 +1558,7 @@ class MatchmakerServer {
       if (seconds < 1 || seconds > 86400) return
       let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true, others: s.others }
       if (serverEnded === true) info.serverEnded = true
+      if (typeof s.visitId === "string" && s.visitId) info.visitId = s.visitId
       if (typeof s.sectorUid === "string" && s.sectorUid.length > 0 && s.sectorUid.length <= 40) {
         let sectorModel = await SectorModel.findOne({ where: { uid: s.sectorUid }, attributes: ["gameMode", "isPrivate"] })
         if (sectorModel) {
@@ -1575,7 +1576,7 @@ class MatchmakerServer {
       let seconds = (Date.now() - socket.visitStart) / 1000
       socket.visitStart = null
       if (seconds < 1 || seconds > 86400) return
-      Analytics.track("site", { anonId: socket.anonId, seconds: seconds, loggedIn: !!socket.uid })
+      Analytics.track("site", { anonId: socket.anonId, visitId: socket.visitId, seconds: seconds, loggedIn: !!socket.uid })
     } catch (e) {}
   }
 
@@ -1589,6 +1590,7 @@ class MatchmakerServer {
       if (json.event === "BootSector" && data) this.trackBootSector(data)
       if (json.event === "Visit" && data && typeof data.anonId === "string" && !socket.visitStart) {
         socket.anonId = data.anonId
+        if (typeof data.visitId === "string") socket.visitId = data.visitId
         socket.visitStart = Date.now()
       }
 

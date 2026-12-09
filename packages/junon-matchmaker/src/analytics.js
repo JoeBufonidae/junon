@@ -29,6 +29,7 @@ function track(event, data) {
     if (event === "visit" && typeof data.worlds === "number" && data.worlds >= 0) row.w = Math.min(Math.round(data.worlds), 100000)
     if (event === "play" && typeof data.others === "number" && data.others >= 0) row.n = Math.min(Math.round(data.others), 1000)
     if (event === "play" && data.serverEnded === true) row.x = true
+    if (typeof data.visitId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.visitId)) row.vs = data.visitId.toLowerCase()
     if (event === "join_world") {
       if (data.via === "world_list" || data.via === "sector_list") row.v = data.via
       if (["peaceful", "survival", "hardcore", "pvp", "none"].indexOf(data.gameMode) !== -1) row.g = data.gameMode
