@@ -820,6 +820,7 @@ class Player extends BaseEntity {
         region: this.game.getRegion(),
         sectorUid: this.game.sectorUid,
         sessionId: this.sessionId,
+        uid: this.isLoggedIn() ? this.uid : null,
         anonId: this.anonId,
         loggedIn: this.isLoggedIn()
       }
@@ -5201,6 +5202,7 @@ class Player extends BaseEntity {
         region: this.game.getRegion(),
         sectorUid: this.game.sectorUid,
         sessionId: this.sessionId,
+        uid: this.isLoggedIn() ? this.uid : null,
         anonId: this.anonId,
         loggedIn: this.isLoggedIn(),
         awaySeconds: this.getAwaySeconds()

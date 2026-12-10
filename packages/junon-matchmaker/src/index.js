@@ -573,6 +573,7 @@ class MatchmakerServer {
         delete userData["ip"]
         delete userData["createdAt"]
 
+        if (user.createdAt && new Date(user.createdAt).getTime() < Date.UTC(2026, 11, 11, 5)) userData["playtimeSince"] = "December 11, 2026"
         userData["isOnline"] = !!this.onlinePlayers[uid]
 
         userData["friends"] = friends
@@ -1524,7 +1525,7 @@ class MatchmakerServer {
           if (o.host === data.host && o.sectorUid === data.sectorUid) others++
         }
       }
-      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host, others: others, visitId: data.sessionId, loggedIn: data.loggedIn === true }
+      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host, others: others, visitId: data.sessionId, loggedIn: data.loggedIn === true, uid: (data.loggedIn === true && typeof data.uid === "string" && data.uid) ? data.uid : null }
     } catch (e) {}
   }
 
@@ -1552,6 +1553,28 @@ class MatchmakerServer {
     } catch (e) {}
   }
 
+  creditPlaytime(uid, start, end, activeSeconds) {
+    try {
+      this._ptCredited = this._ptCredited || {}
+      let list = (this._ptCredited[uid] || []).filter((iv) => iv[1] > end - 24 * 3600 * 1000)
+      let covered = 0
+      list.forEach((iv) => { covered += Math.max(0, Math.min(end, iv[1]) - Math.max(start, iv[0])) })
+      let total = end - start
+      if (total <= 0) return
+      let add = Math.round(activeSeconds * Math.max(0, total - covered) / total)
+      list.push([start, end])
+      list.sort((a, b) => a[0] - b[0])
+      let merged = []
+      list.forEach((iv) => {
+        let last = merged[merged.length - 1]
+        if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1])
+        else merged.push([iv[0], iv[1]])
+      })
+      this._ptCredited[uid] = merged
+      if (add > 0 && add <= 86400) User.increment({ playtimeSeconds: add }, { where: { uid: uid } }).catch((e) => {})
+    } catch (e) {}
+  }
+
   async logPlaySession(s, loggedIn, away, serverEnded) {
     try {
       let seconds = (Date.now() - s.start) / 1000 - (typeof away === "number" && away > 0 && away < 86400 ? away : 0)
@@ -1559,6 +1582,7 @@ class MatchmakerServer {
       let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true, others: s.others }
       if (serverEnded === true) info.serverEnded = true
       if (typeof s.visitId === "string" && s.visitId) info.visitId = s.visitId
+      if (s.uid) this.creditPlaytime(s.uid, s.start, Date.now(), seconds)
       if (typeof s.sectorUid === "string" && s.sectorUid.length > 0 && s.sectorUid.length <= 40) {
         let sectorModel = await SectorModel.findOne({ where: { uid: s.sectorUid }, attributes: ["gameMode", "isPrivate"] })
         if (sectorModel) {

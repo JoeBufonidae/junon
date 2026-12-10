@@ -115,7 +115,23 @@ class UserProfileMenu extends BaseMenu {
     this.renderLastOnline()
   }
 
+  renderPlaytime() {
+    let el = document.querySelector("#user_profile_menu .playtime")
+    if (!el || !this.userData) return
+    let s = this.userData.playtimeSeconds || 0
+    let h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
+    el.querySelector(".playtime_value").innerText = h > 0 ? h + "h " + m + "m" : m + "m"
+    let help = el.querySelector(".playtime_help")
+    if (this.userData.playtimeSince) {
+      help.style.display = ""
+      help.querySelector(".playtime_tip").innerText = "Playtime is calculated since " + this.userData.playtimeSince + " for accounts made before that day."
+    } else {
+      help.style.display = "none"
+    }
+  }
+
   renderLastOnline() {
+    this.renderPlaytime()
     let el = document.querySelector("#user_profile_menu .last_online")
     let valueEl = el.querySelector(".last_online_value")
 

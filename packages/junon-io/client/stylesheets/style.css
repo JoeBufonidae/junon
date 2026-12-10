@@ -9706,3 +9706,9 @@ body.moderator .team_entry_row .ban_world_btn {
 .confirm_login_options .facebook_login_btn:hover {
     filter: brightness(1.15);
 }
+
+#user_profile_menu .playtime_value { display: inline-block; color: #ccc; margin-left: 10px; font-size: 20px !important; }
+.playtime { text-align: left; font-size: 20px !important; }
+.playtime_help { position: relative; display: inline-block; margin-left: 6px; color: #999; cursor: help; font-size: 16px; }
+.playtime_tip { display: none; position: absolute; left: 0; bottom: 125%; width: 230px; background: #222; color: #eee; padding: 6px 8px; border-radius: 4px; font-size: 13px; line-height: 1.3; z-index: 10; white-space: normal; }
+.playtime_help:hover .playtime_tip, .playtime_help:focus .playtime_tip { display: block; }
