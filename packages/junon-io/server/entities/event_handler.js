@@ -18,6 +18,9 @@ class EventHandler {
     this.triggers = {}
     this.variables = { variables: "" }
     this.variableCharsUsed = 0
+    this.variableNameCharsUsed = 0
+    this.variableValueCharsUsed = 0
+    this.variableCount = 0
     this.variableListDirty = false
     this.scoreIndexByPlayer = {}
     this.logs = []
@@ -744,7 +747,7 @@ class EventHandler {
     return {
       maxNameLength: 50,
       maxTotalChars: 25000000, // per world: names + values + overhead of every variable
-      overheadChars: 100 // counted per variable, so millions of tiny variables cannot slip through
+      overheadChars: 70 // counted per variable, so millions of tiny variables cannot slip through
     }
   }
 
@@ -755,10 +758,25 @@ class EventHandler {
   // stores a variable without checking the limits (also used when loading a world, so old worlds are never trimmed)
   storeVariable(key, value) {
     if (this.hasVariable(key)) {
-      this.variableCharsUsed -= this.getVariableCost(key, this.variables[key])
+      this.untrackVariable(key, this.variables[key])
     }
     this.variables[key] = value
+    this.trackVariable(key, value)
+  }
+
+  // keeps the running totals shown by /variable limit
+  trackVariable(key, value) {
     this.variableCharsUsed += this.getVariableCost(key, value)
+    this.variableNameCharsUsed += String(key).length
+    this.variableValueCharsUsed += String(value).length
+    this.variableCount += 1
+  }
+
+  untrackVariable(key, value) {
+    this.variableCharsUsed -= this.getVariableCost(key, value)
+    this.variableNameCharsUsed -= String(key).length
+    this.variableValueCharsUsed -= String(value).length
+    this.variableCount -= 1
   }
 
   // marks the $variables list as out of date; it is rebuilt only when someone reads it
@@ -827,7 +845,7 @@ class EventHandler {
   removeVariable(key) {
     if (key === "variables") return
     if (this.hasVariable(key)) {
-      this.variableCharsUsed -= this.getVariableCost(key, this.variables[key])
+      this.untrackVariable(key, this.variables[key])
     }
     let existed = this.hasVariable(key)
     delete this.variables[key]
