@@ -1832,6 +1832,20 @@ class Main {
             : document.location.href
   }
 
+  getEntrySource() {
+    let out = { ref: "direct" }
+    try {
+      let src = this.getUrlParam().get("src")
+      if (src) out.src = String(src).toLowerCase().slice(0, 40)
+      if (document.referrer) {
+        let host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, "")
+        let own = window.location.hostname.toLowerCase().replace(/^www\./, "")
+        if (host && host !== own) out.ref = host
+      }
+    } catch (e) {}
+    return out
+  }
+
   sendToMatchmaker(json) {
     let matchmakerSocket = this.getMatchmakerSocket()
     if (matchmakerSocket.readyState !== WebSocket.OPEN) return
@@ -2213,7 +2227,7 @@ class Main {
 
     if (!this.visitSent) {
       this.visitSent = true
-      this.sendToMatchmaker({ event: "Visit", data: {} })
+      this.sendToMatchmaker({ event: "Visit", data: this.getEntrySource() })
     }
 
     if (this.isReadyToPresence()) {

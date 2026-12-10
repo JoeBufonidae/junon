@@ -29,6 +29,8 @@ function track(event, data) {
     if (event === "visit" && typeof data.worlds === "number" && data.worlds >= 0) row.w = Math.min(Math.round(data.worlds), 100000)
     if (event === "play" && typeof data.others === "number" && data.others >= 0) row.n = Math.min(Math.round(data.others), 1000)
     if (event === "play" && data.serverEnded === true) row.x = true
+    if (event === "visit" && typeof data.ref === "string" && /^[a-z0-9.-]{1,80}$/.test(data.ref)) row.rf = data.ref
+    if (event === "visit" && typeof data.src === "string" && /^[a-z0-9_.-]{1,40}$/.test(data.src)) row.sr = data.src
     if (typeof data.visitId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.visitId)) row.vs = data.visitId.toLowerCase()
     if (event === "join_world") {
       if (data.via === "world_list" || data.via === "sector_list") row.v = data.via
