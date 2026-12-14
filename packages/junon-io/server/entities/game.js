@@ -2189,7 +2189,23 @@ async setGameMode(gameMode) {
     scene.setDuration(5)
   }
 
+  // A player without a verified login must never choose their own account id.
+  // Guests always get a server-made id (Player makes a random one when none is set).
+  // A logged-in player's id is checked against their login token later in the join.
+  sanitizeJoinData(data) {
+    if (!data) return data
+    if (data.idToken) return data
+
+    delete data.uid
+    data.isAuthenticated = false
+
+    return data
+  }
+
   async performJoinGame(socket, data) {
+    // a guest (no verified login) is not allowed to pick an account id
+    this.sanitizeJoinData(data)
+
     // check if ip blacklisted
     let ipAddress = Helper.getSocketRemoteAddress(socket)
     let ipBan = await IpBan.findOne({ where: { ip: ipAddress } })
