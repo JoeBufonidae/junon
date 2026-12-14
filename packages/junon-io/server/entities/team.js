@@ -749,7 +749,7 @@ class Team extends BaseTransientEntity {
     this.banInDatabase(member)
   }
 
-  ban(memberId, user) {
+  async ban(memberId, user) {
     if (this.game.isMiniGame()) return
 
     let member = this.members[memberId]
@@ -762,11 +762,21 @@ class Team extends BaseTransientEntity {
       return
     }
 
-    this.removeMember(member)
-    this.getSocketUtil().emit(member.getSocket(), "PlayerKick", { isBan: true })
+    // save the ban first. if saving fails, tell the banner and do not kick
+    try {
+      await this.banInDatabase(member)
+    } catch (e) {
+      LOG.error("[" + this.game.getSectorUid() + "] unable to save ban for " + member.name + ": " + e.message)
+      user.showError("Unable to save the ban. Please try again.")
+      return false
+    }
 
-    member.kick()
-    this.banInDatabase(member)
+    // the player may have left while the ban was being saved
+    if (this.members[memberId] === member) {
+      this.removeMember(member)
+      this.getSocketUtil().emit(member.getSocket(), "PlayerKick", { isBan: true })
+      member.kick()
+    }
 
     let actor = [user.name, user.getRemoteAddress()].join("-")
     LOG.info("[" + this.game.getSectorUid() + "] " + actor + " [banned] " + member.name)
@@ -811,9 +821,36 @@ class Team extends BaseTransientEntity {
       }
     }
 
+    // a ban needs something to match on later: an account id (logged in) or an ip (guest)
+    if (!attrs.userUid && !attrs.ip) {
+      throw new Error("no account id or ip to ban")
+    }
 
-    await SectorBanModel.createOne(attrs)
-    this.sector.fetchSectorBans()
+    // already banned from this world? then don't add a second row
+    let existing = await SectorBanModel.findOne({ where: this.getSectorBanMatch(attrs) })
+    if (!existing) {
+      await SectorBanModel.createOne(attrs)
+    }
+
+    try {
+      await this.sector.fetchSectorBans()
+    } catch (e) {
+      LOG.error("unable to refresh sector bans: " + e.message)
+    }
+
+    return true
+  }
+
+  // how we recognise "the same person" in this world's ban list:
+  // by account id if they have one, otherwise by ip
+  getSectorBanMatch(attrs) {
+    let match = { sectorUid: attrs.sectorUid }
+    if (attrs.userUid) {
+      match.userUid = attrs.userUid
+    } else {
+      match.ip = attrs.ip
+    }
+    return match
   }
 
   async unbanInDatabase(sector, banId) {
@@ -824,15 +861,26 @@ class Team extends BaseTransientEntity {
       }
     })
 
-    if (sectorBan) {
-      let ip = sectorBan.ip
-      let username = sectorBan.username
-      await sectorBan.destroy()
-      sector.fetchSectorBans()
-      return { ip: ip, username: username }
+    if (!sectorBan) return false
+
+    let ip = sectorBan.ip
+    let username = sectorBan.username
+
+    // remove every ban row for this person in this world
+    // (older versions could create duplicates)
+    let match = { sectorUid: sector.getUid() }
+    if (sectorBan.userUid) {
+      match.userUid = sectorBan.userUid
+    } else if (sectorBan.ip) {
+      match.ip = sectorBan.ip
+    } else {
+      match.id = sectorBan.id
     }
 
-    return false
+    await SectorBanModel.destroy({ where: match })
+    await sector.fetchSectorBans()
+
+    return { ip: ip, username: username }
   }
 
   setRole(memberId, roleType, user) {

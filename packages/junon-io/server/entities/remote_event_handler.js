@@ -292,7 +292,7 @@ class RemoteEventHandler {
       team.kick(data.memberId, player)
     } else if (data.action === 'ban') {
       if (!team) return
-      team.ban(data.memberId, player)
+      await team.ban(data.memberId, player)
     } else if (data.action === 'unban') {
       player.getTeam().unban(data.banId, player)
     } else if (data.action === 'role') {

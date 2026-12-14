@@ -19,7 +19,7 @@ class Ban extends BaseCommand {
     return true
   }
 
-  perform(caller, args) {
+  async perform(caller, args) {
     const username = args[0]
 
     let targetPlayer = this.game.getPlayerByName(username)
@@ -28,13 +28,20 @@ class Ban extends BaseCommand {
       return
     }
 
-    if (targetPlayer.isSectorOwner()) return
+    if (targetPlayer.isSectorOwner()) {
+      caller.showChatError("cannot ban the world owner")
+      return
+    }
 
-    let team = targetPlayer.getTeam()  
-    let result = team.ban(targetPlayer.getId(), caller)
-    if (result) {
-      caller.showChatSuccess("banned " + username)
-    } else {
+    try {
+      let team = targetPlayer.getTeam()
+      let result = await team.ban(targetPlayer.getId(), caller)
+      if (result) {
+        caller.showChatSuccess("banned " + username)
+      } else {
+        caller.showChatError("unable to ban " + username)
+      }
+    } catch (e) {
       caller.showChatError("unable to ban " + username)
     }
   }
