@@ -812,14 +812,15 @@ initSettings(entities) {
     return this.settings[key]
   }
 
-  editSetting(key, value) {
+  // options.ignoreGameModeLimits is for game devs only (set by server code, never from client data)
+  editSetting(key, value, options = {}) {
     if (typeof this.settings[key] !== 'undefined') {
       value = String(value)
       if (value != "true" && value != "false") {
         return;
       }
 
-      if(!this.canEditSetting(key)) return;
+      if (!options.ignoreGameModeLimits && !this.canEditSetting(key)) return;
 
       // convert to bool
       if (value === "true") value = true

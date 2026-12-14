@@ -64,6 +64,9 @@ class RemoteEventHandler {
     } else if (data.action === 'editSetting') {
       if (player.isSectorOwner()) {
         player.sector.editSetting(data.key, data.value)
+      } else if (player.isGameDev()) {
+        // game devs can change settings in any world, ignoring the game-mode limits
+        player.sector.editSetting(data.key, data.value, { ignoreGameModeLimits: true })
       }
     } else if (data.action === 'disablePvP') {
       if (player.isAdmin()) {

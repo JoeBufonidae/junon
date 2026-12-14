@@ -66,7 +66,9 @@ class Setting extends BaseCommand {
     if (value === 'true') value = true
     if (value === 'false') value = false
 
-    this.sector.editSetting(key, value)
+    // game devs can change settings in any world, ignoring the game-mode limits
+    const isDev = player.isPlayer() && player.isGameDev()
+    this.sector.editSetting(key, value, { ignoreGameModeLimits: isDev })
     player.showChatSuccess(key + " set to " + value)
   }
 
