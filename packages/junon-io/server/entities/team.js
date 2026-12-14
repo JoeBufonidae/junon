@@ -693,9 +693,10 @@ class Team extends BaseTransientEntity {
   }
 
   canBan(user, member) {
+    // the world owner can never be banned from their own world (even by a game dev)
+    if (member.isSectorOwner()) return false
     if (user.isGameDev()) return true
     if (user.isSectorOwner()) return true
-    if (member.isSectorOwner()) return false
 
     return user.getRole() && user.getRole().isAllowedTo("Ban")
   }
@@ -953,6 +954,9 @@ class Team extends BaseTransientEntity {
   }
 
   isBanned(ip, uid) {
+    // the world owner can never be banned from their own world
+    if (uid && uid === this.game.creatorUid) return false
+
     if (!uid && this.isOnIpBlacklist(ip)) return true
     if (uid && this.isOnUidBlacklist(uid)) return true
 

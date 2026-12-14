@@ -31,7 +31,9 @@ class God extends BaseCommand {
     }
 
     if (selector) {
-      if (!caller.isSectorOwner()) {
+      // game devs are one level above the world owner
+      const isDev = caller.isPlayer() && caller.isGameDev()
+      if (!caller.isSectorOwner() && !isDev) {
         caller.showChatError("permission denied")
         return
       }
