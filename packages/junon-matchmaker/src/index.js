@@ -1301,7 +1301,9 @@ class MatchmakerServer {
       }
 
       let uid = await this.getUidFromRequest(data.idToken, data.uid)
-      let isSectorBanned = await this.isBannedFromSector(sectorId, socket.remoteAddress, uid)
+      // the world owner can never be banned from their own world
+      let isWorldOwner = !!uid && sectorModel.creatorUid === uid
+      let isSectorBanned = !isWorldOwner && await this.isBannedFromSector(sectorId, socket.remoteAddress, uid)
       if (isSectorBanned) {
         this.socketUtil.emit(socket, responseEventName, {
           error: "You are banned from sector " + sectorId
