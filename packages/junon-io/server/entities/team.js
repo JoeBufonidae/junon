@@ -703,6 +703,7 @@ class Team extends BaseTransientEntity {
 
   isAllowedToUnban(user) {
     if (user.isSectorOwner()) return true
+    if (user.isGameDev()) return true
 
     return user.getRole() && user.getRole().isAllowedTo("Ban")
   }
@@ -789,15 +790,17 @@ class Team extends BaseTransientEntity {
     if (this.game.isMiniGame()) return
     if (this.game.isPvP()) return
 
-    if (!this.isAllowedToUnban(banner)) return
+    if (!this.isAllowedToUnban(banner)) return false
 
     let result = await this.unbanInDatabase(this.sector, banId)
-    if (!result) return
+    if (!result) return false
 
     delete this.ipBlacklist[result.ip]
 
     let actor = [banner.name, banner.getRemoteAddress()].join("-")
     LOG.info("[" + this.game.getSectorUid() + "] " + actor  + " [unbanned] " + result.username)
+
+    return true
   }
 
   // cleans up the optional ban details: reason (text), days (whole number, empty = permanent) and who banned
