@@ -2585,6 +2585,13 @@ async setGameMode(gameMode) {
     return this.getPlayerById(name)
   }
 
+  // true if this id belongs to a registered account (guests get a random id that is never in the users table)
+  async hasUserAccount(uid) {
+    if (!uid) return false
+    let user = await User.findOne({ where: { uid: uid } })
+    return !!user
+  }
+
   getPlayerByName(name) {
     let result = null
     if (!name) return null

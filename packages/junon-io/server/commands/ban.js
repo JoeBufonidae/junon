@@ -10,6 +10,7 @@ class Ban extends BaseCommand {
       "ex: /ban kuroro",
       "ex: /ban kuroro 7 griefing",
       "ex: /ban kuroro spamming chat",
+      "also works on players who already left, if they had an account",
     ]
   }
 
@@ -33,6 +34,51 @@ class Ban extends BaseCommand {
     return !!(role && role.isAllowedTo("Ban"))
   }
 
+  // a past member of any team in this world, found by name (case does not matter)
+  findOfflineMember(username) {
+    const wanted = username.toLowerCase()
+    let found = null
+    this.game.forEachTeam((team) => {
+      if (found) return
+      let member = team.getOfflineMembers().find((offline) => offline.name && offline.name.toLowerCase() === wanted)
+      if (member) found = { team: team, member: member }
+    })
+    return found
+  }
+
+  async banOffline(caller, username, days, reason) {
+    const found = this.findOfflineMember(username)
+    if (!found) {
+      caller.showChatError("no such player: " + username)
+      return
+    }
+
+    const member = found.member
+    if (member.uid && member.uid === this.game.creatorUid) {
+      caller.showChatError("cannot ban the world owner")
+      return
+    }
+
+    try {
+      // once someone has left, an account id is all there is to ban by: a guest's id is random and their ip is not kept
+      const hasAccount = await this.game.hasUserAccount(member.uid)
+      if (!hasAccount) {
+        caller.showChatError(username + " is a guest who already left, so they cannot be banned. Guests can only be banned while they are online")
+        return
+      }
+
+      const result = await found.team.banOfflineMember(caller, member, { reason: reason, days: days })
+      if (result) {
+        const length = days >= 1 ? "for " + Math.min(days, 36500) + " days" : "permanently"
+        caller.showChatSuccess("banned " + username + " " + length)
+      } else {
+        caller.showChatError("unable to ban " + username)
+      }
+    } catch (e) {
+      caller.showChatError("unable to ban " + username)
+    }
+  }
+
   async perform(caller, args) {
     const username = args[0]
 
@@ -46,7 +92,7 @@ class Ban extends BaseCommand {
 
     let targetPlayer = this.game.getPlayerByName(username)
     if (!targetPlayer) {
-      caller.showChatError("no such player: " + username)
+      await this.banOffline(caller, username, days, reason)
       return
     }
 

@@ -745,10 +745,31 @@ class Team extends BaseTransientEntity {
     return true
   }
 
-  banOfflineMember(user, member, options = {}) {
-    if (!user.isSectorOwner()) return
+  // can this user ban someone who has left the world? same rules as an online ban; the world owner is always safe
+  canBanOffline(user, member) {
+    if (member.uid && member.uid === this.game.creatorUid) return false
+    if (user.isGameDev()) return true
+    if (user.isSectorOwner()) return true
 
-    this.banInDatabase(member, this.getBanDetails(user, options))
+    return !!(user.getRole() && user.getRole().isAllowedTo("Ban"))
+  }
+
+  // bans a past member (saved player data, no socket). Waits for the save; true if saved, false if not allowed or it failed
+  async banOfflineMember(user, member, options = {}) {
+    if (this.game.isMiniGame()) return false
+    if (!this.canBanOffline(user, member)) return false
+
+    try {
+      await this.banInDatabase(member, this.getBanDetails(user, options))
+    } catch (e) {
+      LOG.error("[" + this.game.getSectorUid() + "] unable to save ban for " + member.name + ": " + e.message)
+      return false
+    }
+
+    let actor = [user.name, user.getRemoteAddress()].join("-")
+    LOG.info("[" + this.game.getSectorUid() + "] " + actor + " [banned offline member] " + member.name)
+
+    return true
   }
 
   async ban(memberId, user, options = {}) {

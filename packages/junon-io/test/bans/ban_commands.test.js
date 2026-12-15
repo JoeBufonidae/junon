@@ -33,7 +33,10 @@ function makeGame(overrides = {}) {
   return Object.assign({
     sector: { sectorBans: [] },
     isMiniGame: () => false,
-    getPlayerByName: jest.fn()
+    getPlayerByName: jest.fn(),
+    forEachTeam: () => {},
+    hasUserAccount: jest.fn().mockResolvedValue(true),
+    creatorUid: 'owner-uid'
   }, overrides)
 }
 
@@ -208,5 +211,106 @@ describe('team.unban result', () => {
     SectorBanModel.findOne.mockResolvedValue({ id: 5, userUid: 'u1', ip: '1.1.1.1', username: 'bob' })
     const result = await makeTeam().unban(5, makeCaller({ isGameDev: () => true }))
     expect(result).toBe(true)
+  })
+})
+
+describe('/ban for someone who has left the world', () => {
+  function setup(overrides = {}) {
+    const member = { id: 'p1', name: 'Carl', uid: 'user-9' }
+    const team = {
+      getOfflineMembers: () => [member],
+      banOfflineMember: jest.fn().mockResolvedValue(true)
+    }
+    const game = makeGame(Object.assign({
+      getPlayerByName: jest.fn().mockReturnValue(null),
+      forEachTeam: (callback) => callback(team),
+      hasUserAccount: jest.fn().mockResolvedValue(true)
+    }, overrides))
+    return { member, team, game, caller: makeCaller() }
+  }
+
+  test('bans a past member with an account, found by name in any letter case', async () => {
+    const { member, team, game, caller } = setup()
+    await new Ban(game).perform(caller, ['carl', '5', 'cheating'])
+    expect(team.banOfflineMember).toHaveBeenCalledWith(caller, member, { reason: 'cheating', days: 5 })
+    expect(caller.showChatSuccess).toHaveBeenCalledWith('banned carl for 5 days')
+  })
+
+  test('a guest who already left cannot be banned', async () => {
+    const { team, game, caller } = setup({ hasUserAccount: jest.fn().mockResolvedValue(false) })
+    await new Ban(game).perform(caller, ['carl'])
+    expect(caller.showChatError).toHaveBeenCalledWith(expect.stringContaining('guest'))
+    expect(team.banOfflineMember).not.toHaveBeenCalled()
+  })
+
+  test('the world owner cannot be banned after leaving either', async () => {
+    const { member, team, game, caller } = setup()
+    member.uid = 'owner-uid'
+    await new Ban(game).perform(caller, ['carl'])
+    expect(caller.showChatError).toHaveBeenCalledWith('cannot ban the world owner')
+    expect(team.banOfflineMember).not.toHaveBeenCalled()
+  })
+
+  test('a name nobody has used shows no such player', async () => {
+    const { team, game, caller } = setup()
+    await new Ban(game).perform(caller, ['nobody'])
+    expect(caller.showChatError).toHaveBeenCalledWith('no such player: nobody')
+    expect(team.banOfflineMember).not.toHaveBeenCalled()
+  })
+
+  test('a ban that could not be saved shows an error, not success', async () => {
+    const { team, game, caller } = setup()
+    team.banOfflineMember.mockResolvedValue(false)
+    await new Ban(game).perform(caller, ['carl'])
+    expect(caller.showChatError).toHaveBeenCalledWith('unable to ban carl')
+    expect(caller.showChatSuccess).not.toHaveBeenCalled()
+  })
+})
+
+describe('team.banOfflineMember', () => {
+  function makeTeam() {
+    const team = Object.create(Team.prototype)
+    team.game = { creatorUid: 'owner-uid', isMiniGame: () => false, getSectorUid: () => 'world1' }
+    team.sector = { getUid: () => 'world1', fetchSectorBans: jest.fn().mockResolvedValue(undefined) }
+    return team
+  }
+  const member = { name: 'carl', uid: 'user-9' }
+
+  test('the world owner is never banned, even by themselves', async () => {
+    const result = await makeTeam().banOfflineMember(makeCaller({ isSectorOwner: () => true }), { name: 'boss', uid: 'owner-uid' })
+    expect(result).toBe(false)
+    expect(SectorBanModel.createOne).not.toHaveBeenCalled()
+  })
+
+  test('a game dev can ban someone who left', async () => {
+    const result = await makeTeam().banOfflineMember(makeCaller({ isGameDev: () => true }), member, { days: 2 })
+    expect(result).toBe(true)
+    expect(SectorBanModel.createOne).toHaveBeenCalledWith(expect.objectContaining({ userUid: 'user-9', username: 'carl', bannedBy: 'owner', dayCount: 2 }))
+  })
+
+  test('a player whose role has the Ban permission can ban someone who left', async () => {
+    const result = await makeTeam().banOfflineMember(makeCaller({ getRole: () => banRole }), member)
+    expect(result).toBe(true)
+  })
+
+  test('a player without the Ban permission cannot', async () => {
+    const result = await makeTeam().banOfflineMember(makeCaller({ getRole: () => otherRole }), member)
+    expect(result).toBe(false)
+    expect(SectorBanModel.createOne).not.toHaveBeenCalled()
+  })
+
+  test('returns false when the ban cannot be saved', async () => {
+    SectorBanModel.createOne.mockRejectedValueOnce(new Error('db down'))
+    const result = await makeTeam().banOfflineMember(makeCaller({ isSectorOwner: () => true }), member)
+    expect(result).toBe(false)
+    expect(LOG.error).toHaveBeenCalled()
+  })
+
+  test('does nothing in a minigame', async () => {
+    const team = makeTeam()
+    team.game.isMiniGame = () => true
+    const result = await team.banOfflineMember(makeCaller({ isSectorOwner: () => true }), member)
+    expect(result).toBe(false)
+    expect(SectorBanModel.createOne).not.toHaveBeenCalled()
   })
 })

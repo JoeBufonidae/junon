@@ -35,7 +35,7 @@ function makeMember(overrides = {}) {
 }
 
 function makeBanner() {
-  return { name: 'owner', showError: jest.fn(), getRemoteAddress: () => '9.9.9.9' }
+  return { name: 'owner', showError: jest.fn(), getRemoteAddress: () => '9.9.9.9', isGameDev: () => false, getRole: () => null }
 }
 
 beforeEach(() => {
