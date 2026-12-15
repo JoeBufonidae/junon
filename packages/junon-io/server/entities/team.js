@@ -843,6 +843,11 @@ class Team extends BaseTransientEntity {
 
     // already banned from this world? then don't add a second row
     let existing = await SectorBanModel.findOne({ where: this.getSectorBanMatch(attrs) })
+    if (existing && this.isBanExpired(existing)) {
+      // the old ban ran out: clear it so the new ban starts fresh
+      await SectorBanModel.destroy({ where: this.getSectorBanMatch(attrs) })
+      existing = null
+    }
     if (!existing) {
       await SectorBanModel.createOne(attrs)
     }
@@ -854,6 +859,12 @@ class Team extends BaseTransientEntity {
     }
 
     return true
+  }
+
+  // a ban with a number of days runs out that many days after it was created; no days = permanent
+  isBanExpired(ban) {
+    if (!ban || !ban.dayCount || !ban.createdAt) return false
+    return new Date(ban.createdAt).getTime() + ban.dayCount * 24 * 60 * 60 * 1000 < Date.now()
   }
 
   // how we recognise "the same person" in this world's ban list:
@@ -975,6 +986,7 @@ class Team extends BaseTransientEntity {
     if (uid && this.isOnUidBlacklist(uid)) return true
 
     let isBannedInDb = this.sector.sectorBans.find((sectorBan) => {
+      if (this.isBanExpired(sectorBan)) return false
       if (uid) {
         return sectorBan.userUid === uid
       } else {

@@ -1064,11 +1064,17 @@ class MatchmakerServer {
     }
   }
 
+  // all of this person's bans in the world; returns the first one that has not run out, or null
+  async findActiveSectorBan(where) {
+    const bans = await SectorBan.findAll({ where: where })
+    return bans.find((ban) => !this.isBanExpired(ban)) || null
+  }
+
   async isBannedFromSector(sectorId, ip, uid) {
     if (uid) {
-      return SectorBan.findOne({ where: { userUid: uid, sectorUid: sectorId } })
+      return this.findActiveSectorBan({ userUid: uid, sectorUid: sectorId })
     } else {
-      return SectorBan.findOne({ where: { ip: ip,   sectorUid: sectorId } })
+      return this.findActiveSectorBan({ ip: ip, sectorUid: sectorId })
     }
   }
 
