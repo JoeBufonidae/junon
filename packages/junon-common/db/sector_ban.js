@@ -30,6 +30,10 @@ SectorBan.init({
     type: Sequelize.STRING,
   },
   username: Sequelize.STRING,
+  // Details of the ban. NULL on old rows = permanent, no reason recorded.
+  reason: Sequelize.STRING,
+  dayCount: Sequelize.INTEGER,
+  bannedBy: Sequelize.STRING,
   sectorUid: {
     type: Sequelize.STRING,
     references: {

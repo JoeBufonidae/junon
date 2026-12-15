@@ -744,13 +744,13 @@ class Team extends BaseTransientEntity {
     return true
   }
 
-  banOfflineMember(user, member) {
+  banOfflineMember(user, member, options = {}) {
     if (!user.isSectorOwner()) return
 
-    this.banInDatabase(member)
+    this.banInDatabase(member, this.getBanDetails(user, options))
   }
 
-  async ban(memberId, user) {
+  async ban(memberId, user, options = {}) {
     if (this.game.isMiniGame()) return
 
     let member = this.members[memberId]
@@ -765,7 +765,7 @@ class Team extends BaseTransientEntity {
 
     // save the ban first. if saving fails, tell the banner and do not kick
     try {
-      await this.banInDatabase(member)
+      await this.banInDatabase(member, this.getBanDetails(user, options))
     } catch (e) {
       LOG.error("[" + this.game.getSectorUid() + "] unable to save ban for " + member.name + ": " + e.message)
       user.showError("Unable to save the ban. Please try again.")
@@ -800,7 +800,17 @@ class Team extends BaseTransientEntity {
     LOG.info("[" + this.game.getSectorUid() + "] " + actor  + " [unbanned] " + result.username)
   }
 
-  async banInDatabase(member) {
+  // cleans up the optional ban details: reason (text), days (whole number, empty = permanent) and who banned
+  getBanDetails(user, options = {}) {
+    let details = {}
+    if (user && user.name) details.bannedBy = String(user.name).slice(0, 255)
+    if (options.reason) details.reason = String(options.reason).trim().slice(0, 255)
+    let days = Math.floor(Number(options.days))
+    if (Number.isFinite(days) && days >= 1) details.dayCount = Math.min(days, 36500)
+    return details
+  }
+
+  async banInDatabase(member, details = {}) {
     let isOfflineMember = typeof member.getRemoteAddress !== 'function'
     let attrs
 
@@ -826,6 +836,10 @@ class Team extends BaseTransientEntity {
     if (!attrs.userUid && !attrs.ip) {
       throw new Error("no account id or ip to ban")
     }
+
+    if (details.reason) attrs.reason = details.reason
+    if (details.dayCount) attrs.dayCount = details.dayCount
+    if (details.bannedBy) attrs.bannedBy = details.bannedBy
 
     // already banned from this world? then don't add a second row
     let existing = await SectorBanModel.findOne({ where: this.getSectorBanMatch(attrs) })

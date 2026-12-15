@@ -55,7 +55,7 @@ describe('team.ban', () => {
 
     expect(result).toBe(true)
     expect(SectorBanModel.createOne).toHaveBeenCalledWith({
-      ip: '1.2.3.4', sectorUid: 'world1', username: 'bob', userUid: 'user-1'
+      ip: '1.2.3.4', sectorUid: 'world1', username: 'bob', userUid: 'user-1', bannedBy: 'owner'
     })
     const savedAt = SectorBanModel.createOne.mock.invocationCallOrder[0]
     const kickedAt = member.kick.mock.invocationCallOrder[0]
@@ -109,7 +109,7 @@ describe('team.ban', () => {
     expect(SectorBanModel.findOne).toHaveBeenCalledWith({
       where: { sectorUid: 'world1', ip: '1.2.3.4' }
     })
-    expect(SectorBanModel.createOne).toHaveBeenCalledWith({ ip: '1.2.3.4', sectorUid: 'world1' })
+    expect(SectorBanModel.createOne).toHaveBeenCalledWith({ ip: '1.2.3.4', sectorUid: 'world1', bannedBy: 'owner' })
   })
 
   test('refuses to save a ban that has no account id and no ip', async () => {
@@ -152,5 +152,70 @@ describe('team.unbanInDatabase', () => {
 
     expect(result).toBe(false)
     expect(SectorBanModel.destroy).not.toHaveBeenCalled()
+  })
+})
+
+describe('ban details (reason, days, who banned)', () => {
+  test('getBanDetails keeps a trimmed reason, whole days and the banner name', () => {
+    const team = makeTeam()
+    expect(team.getBanDetails(makeBanner(), { reason: '  griefing  ', days: 7.9 })).toEqual({
+      bannedBy: 'owner', reason: 'griefing', dayCount: 7
+    })
+  })
+
+  test('getBanDetails with no options only records who banned', () => {
+    const team = makeTeam()
+    expect(team.getBanDetails(makeBanner())).toEqual({ bannedBy: 'owner' })
+  })
+
+  test('days that are not a whole number of 1 or more mean permanent', () => {
+    const team = makeTeam()
+    for (const days of [0, -3, 'abc', NaN, null, undefined, 0.5]) {
+      expect(team.getBanDetails(makeBanner(), { days }).dayCount).toBeUndefined()
+    }
+  })
+
+  test('a long reason is cut to 255 characters and days are capped at 36500', () => {
+    const team = makeTeam()
+    const details = team.getBanDetails(makeBanner(), { reason: 'x'.repeat(300), days: 99999 })
+    expect(details.reason).toHaveLength(255)
+    expect(details.dayCount).toBe(36500)
+  })
+
+  test('ban() saves the reason, days and banner for an online player', async () => {
+    const team = makeTeam()
+    const member = makeMember()
+    team.members = { m1: member }
+
+    const result = await team.ban('m1', makeBanner(), { reason: 'spam', days: 3 })
+
+    expect(result).toBe(true)
+    expect(SectorBanModel.createOne).toHaveBeenCalledWith({
+      ip: '1.2.3.4', sectorUid: 'world1', username: 'bob', userUid: 'user-1',
+      bannedBy: 'owner', reason: 'spam', dayCount: 3
+    })
+  })
+
+  test('banOfflineMember saves the details with no ip', async () => {
+    const team = makeTeam()
+    const owner = Object.assign(makeBanner(), { isSectorOwner: () => true })
+
+    team.banOfflineMember(owner, { name: 'carl', uid: 'user-9' }, { reason: 'cheating', days: 30 })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(SectorBanModel.createOne).toHaveBeenCalledWith({
+      sectorUid: 'world1', username: 'carl', userUid: 'user-9',
+      bannedBy: 'owner', reason: 'cheating', dayCount: 30
+    })
+  })
+
+  test('banOfflineMember does nothing for someone who is not the world owner', async () => {
+    const team = makeTeam()
+    const notOwner = Object.assign(makeBanner(), { isSectorOwner: () => false })
+
+    team.banOfflineMember(notOwner, { name: 'carl', uid: 'user-9' }, { days: 30 })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(SectorBanModel.createOne).not.toHaveBeenCalled()
   })
 })
