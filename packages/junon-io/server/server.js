@@ -961,7 +961,7 @@ class Server {
   async onKickPlayer(data) {
     let players = await this.getPlayersBy({ ipAddress: data.ip, username: data.username })
     let player = players[0]
-    player.kick()
+    if (player) player.kick()
   }
 
   removePlayerLegacy(data) {

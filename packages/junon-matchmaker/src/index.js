@@ -860,7 +860,32 @@ class MatchmakerServer {
           await SectorModel.destroy({ where: { uid: sectorUid } })
 
           LOG.info(uid + " [banned world] " + sectorUid)
-          res.end(JSON.stringify({ success: "World deleted" }))
+
+          let message = "World deleted"
+          if (body.banOwner !== false) {
+            try {
+              let owner = sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid } }) : null
+              if (!owner || !owner.ip || !owner.username) {
+                message += ". Owner NOT banned: no account or IP found (guest?)"
+              } else if (await IpBan.findOne({ where: { ip: owner.ip } })) {
+                message += ". Owner's IP already has a ban, left unchanged"
+              } else {
+                let days = parseInt(body.dayCount, 10)
+                await IpBan.create({
+                  ip: owner.ip,
+                  username: owner.username,
+                  dayCount: days > 0 ? Math.min(days, 36500) : null,
+                  reason: String(body.reason || "").trim().slice(0, 255) || "Ban World"
+                })
+                this.kickPlayerFromAllServers(owner.ip, owner.username)
+                message += ". Owner banned"
+              }
+            } catch(e) {
+              ExceptionReporter.captureException(e)
+              message += ". Owner NOT banned: " + e.message
+            }
+          }
+          res.end(JSON.stringify({ success: message }))
         }
         catch(e) {
           ExceptionReporter.captureException(e)
