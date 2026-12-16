@@ -280,7 +280,7 @@ class WorldSerializer {
     if (debugMode) {
       await this.deleteLocally(sectorUid)
     } else {
-      this.deleteRemotely(key)
+      return await this.deleteRemotely(key)
     }
 
   }

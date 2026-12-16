@@ -817,6 +817,58 @@ class MatchmakerServer {
       })
     })
 
+    app.post('/ban_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let sectorUid = String(body.sectorUid || "")
+          let sector = sectorUid ? await SectorModel.findOne({ where: { uid: sectorUid }, attributes: ["uid", "creatorUid"] }) : null
+          if (!sector) {
+            res.end(JSON.stringify({ error: "World not found" }))
+            return
+          }
+
+          if (Privileges.isPrivileged(sector.creatorUid)) {
+            res.end(JSON.stringify({ error: "That world belongs to an owner or mod." }))
+            return
+          }
+
+          // lock first, so nobody can open it while it is being deleted
+          let models = { BannedWorld: BannedWorld, Sector: SectorModel }
+          if (!(await BannedWorldService.getLock(models, sectorUid))) {
+            let locked = await BannedWorldService.lockWorld(models, { sectorUid: sectorUid, reason: body.reason, bannedBy: uid })
+            if (!locked.success) {
+              res.end(JSON.stringify(locked))
+              return
+            }
+          }
+
+          for (let host in this.gameServerSockets) {
+            this.socketUtil.emit(this.gameServerSockets[host], "DeleteWorld", { sectorUid: sectorUid })
+          }
+
+          if ((await WorldSerializer.deleteSector(sectorUid)) === false) {
+            res.end(JSON.stringify({ error: "Could not delete the save file. The world is still locked, try again." }))
+            return
+          }
+          await SectorModel.destroy({ where: { uid: sectorUid } })
+
+          LOG.info(uid + " [banned world] " + sectorUid)
+          res.end(JSON.stringify({ success: "World deleted" }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error banning world: " + e.message }))
+        }
+      })
+    })
+
     app.post('/create_ban', async (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
 

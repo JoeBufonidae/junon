@@ -948,6 +948,16 @@ class Server {
     }
   }
 
+  async onDeleteWorld(data) {
+    let game = this.games[data.sectorUid]
+    if (!game) return
+
+    // stops the normal closing code from saving the world again
+    game.isPreparingRemoval = true
+    if (game.isSaving) await game.waitUntilSavingFinished()
+    await game.deleteForever()
+  }
+
   async onKickPlayer(data) {
     let players = await this.getPlayersBy({ ipAddress: data.ip, username: data.username })
     let player = players[0]
@@ -1085,6 +1095,9 @@ class Server {
           break
         case "CloseLockedWorld":
           this.onCloseLockedWorld(data)
+          break
+        case "DeleteWorld":
+          this.onDeleteWorld(data)
           break
         case "KickPlayer":
           this.onKickPlayer(data)
