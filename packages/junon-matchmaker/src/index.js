@@ -757,6 +757,66 @@ class MatchmakerServer {
       })
     })
     
+    app.post('/lock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let sectorUid = String(body.sectorUid || "")
+          let sector = sectorUid ? await SectorModel.findOne({ where: { uid: sectorUid }, attributes: ["uid", "creatorUid"] }) : null
+          if (!sector) {
+            res.end(JSON.stringify({ error: "World not found" }))
+            return
+          }
+
+          if (Privileges.isPrivileged(sector.creatorUid)) {
+            res.end(JSON.stringify({ error: "That world belongs to an owner or mod." }))
+            return
+          }
+
+          let result = await BannedWorldService.lockWorld({ BannedWorld: BannedWorld, Sector: SectorModel }, { sectorUid: sectorUid, reason: body.reason, bannedBy: uid })
+          if (result.success) {
+            for (let host in this.gameServerSockets) {
+              this.socketUtil.emit(this.gameServerSockets[host], "CloseLockedWorld", { sectorUid: sectorUid })
+            }
+            LOG.info(uid + " [locked world] " + sectorUid)
+          }
+          res.end(JSON.stringify(result))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error locking world: " + e.message }))
+        }
+      })
+    })
+
+    app.post('/unlock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let sectorUid = String(body.sectorUid || "")
+          let result = await BannedWorldService.unlockWorld({ BannedWorld: BannedWorld, Sector: SectorModel }, sectorUid)
+          if (result.success) LOG.info(uid + " [unlocked world] " + sectorUid)
+          res.end(JSON.stringify(result))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error unlocking world: " + e.message }))
+        }
+      })
+    })
+
     app.post('/create_ban', async (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
 
