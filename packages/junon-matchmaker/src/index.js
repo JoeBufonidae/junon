@@ -43,6 +43,7 @@ const Analytics = require("./analytics")
 const SectorBan = require("junon-common/db/sector_ban")
 const Sequelize = require("sequelize")
 const sequelize = require("junon-common/db/sequelize")
+const PrivilegeSwitchLoader = require("junon-common/privilege_switch_loader")
 const MiniGame = require("./minigame")
 const WorldSerializer = require("junon-common/world_serializer")
 const Op = Sequelize.Op;
@@ -121,6 +122,8 @@ class MatchmakerServer {
     }
 
      // this.topColonies = JSON.parse(require("fs").readFileSync('top_sectors.json', 'utf8'))
+    // loads the ignore-mutes/kicks/bans switches (a database error never stops the server)
+    await PrivilegeSwitchLoader.startRefreshing()
     this.periodicallyFetchTopSectors()
     this.periodicallyScaleNodes()
     this.reportCrashedServers()

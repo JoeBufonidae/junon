@@ -37,6 +37,7 @@ const User = require("junon-common/db/user")
 const IpBan = require("junon-common/db/ip_ban")
 const Favorite = require("junon-common/db/favorite")
 const sequelize = require("junon-common/db/sequelize")
+const PrivilegeSwitchLoader = require("junon-common/privilege_switch_loader")
 const Item = require("./entities/item")
 const base64id = require('base64id')
 
@@ -184,6 +185,9 @@ class Server {
     this.determineDebugPort()
 
     await this.initConstants()
+
+    // loads the ignore-mutes/kicks/bans switches (a database error never stops the server)
+    await PrivilegeSwitchLoader.startRefreshing()
 
     this.assignServerIp()
     await this.allocatePort()
