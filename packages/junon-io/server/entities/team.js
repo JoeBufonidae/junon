@@ -5,6 +5,8 @@ const Constants = require('../../common/constants')
 const FirebaseAdminHelper = require("../util/firebase_admin_helper")
 const EventBus = require('eventbusjs')
 const SectorModel = require("junon-common/db/sector")
+const BannedWorld = require("junon-common/db/banned_world")
+const BannedWorldService = require("junon-common/banned_world_service")
 const SectorBanModel = require("junon-common/db/sector_ban")
 const Role = require("./role")
 
@@ -569,6 +571,20 @@ class Team extends BaseTransientEntity {
   async setPrivate(isPrivate) {
     if (this.game.isPvP()) return
     if (this.game.isMiniGame()) return
+
+    // a locked world cannot be made public
+    if (!isPrivate) {
+      try {
+        if (await BannedWorldService.getLock({ BannedWorld: BannedWorld }, this.game.getSectorUid())) {
+          this.onTeamChanged()
+          return
+        }
+      } catch(e) {
+        LOG.error("could not check world lock: " + e.message)
+        this.onTeamChanged()
+        return
+      }
+    }
 
     this.isPrivate = isPrivate
     this.onTeamChanged()
