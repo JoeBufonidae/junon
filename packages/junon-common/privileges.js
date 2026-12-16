@@ -34,13 +34,45 @@ function hasPower(uid, power) {
   return getPowers(uid).indexOf(power) !== -1
 }
 
+// The switches the servers are using right now: { uid: { power: false } }. Empty = everything ON.
+// Only OFF switches are kept, and only for known accounts and powers.
+let loadedSwitches = {}
+
+function setSwitch(uid, power, enabled) {
+  if (!hasPower(uid, power)) return false
+  if (enabled === false) {
+    if (!loadedSwitches[uid]) loadedSwitches[uid] = {}
+    loadedSwitches[uid][power] = false
+  } else if (loadedSwitches[uid]) {
+    delete loadedSwitches[uid][power]
+    if (Object.keys(loadedSwitches[uid]).length === 0) delete loadedSwitches[uid]
+  }
+  return true
+}
+
+// replaces ALL switches with the given rows: [{ uid, power, enabled }]
+function loadSwitches(rows) {
+  loadedSwitches = {}
+  if (!Array.isArray(rows)) return
+  for (const row of rows) {
+    if (row) setSwitch(row.uid, row.power, row.enabled)
+  }
+}
+
+function getSwitches() {
+  const copy = {}
+  for (const uid of Object.keys(loadedSwitches)) copy[uid] = Object.assign({}, loadedSwitches[uid])
+  return copy
+}
+
 // Is this power switched ON for this account? Everything is ON by default.
 // "switches" is optional and looks like { uid: { power: false } } (the on/off toggles come in step 5d).
 function isPowerActive(uid, power, switches) {
   if (!hasPower(uid, power)) return false
+  if (switches === undefined) switches = loadedSwitches
   const own = switches && Object.prototype.hasOwnProperty.call(switches, uid) ? switches[uid] : null
   if (own && own[power] === false) return false
   return true
 }
 
-module.exports = { POWERS, getPowers, isPrivileged, hasPower, isPowerActive }
+module.exports = { POWERS, getPowers, isPrivileged, hasPower, isPowerActive, setSwitch, loadSwitches, getSwitches }
