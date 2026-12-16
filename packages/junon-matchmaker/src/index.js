@@ -45,6 +45,8 @@ const Sequelize = require("sequelize")
 const sequelize = require("junon-common/db/sequelize")
 const PrivilegeSwitchLoader = require("junon-common/privilege_switch_loader")
 const PrivilegeSwitchService = require("junon-common/privilege_switch_service")
+const BannedWorld = require("junon-common/db/banned_world")
+const BannedWorldService = require("junon-common/banned_world_service")
 const MiniGame = require("./minigame")
 const WorldSerializer = require("junon-common/world_serializer")
 const Op = Sequelize.Op;
@@ -1366,6 +1368,21 @@ class MatchmakerServer {
 
         delete this.latencyProfiles[requestId]
         return
+      }
+
+      // a banned world only opens for privileged accounts with a verified login.
+      // must stay above the "already online" shortcut below
+      let worldLock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sectorId)
+      if (worldLock) {
+        let devUid = data.idToken ? await this.getUidFromRequest(data.idToken, data.uid) : null
+        if (!BannedWorldService.canEnter(worldLock, devUid)) {
+          this.socketUtil.emit(socket, responseEventName, {
+            error: "This world has been banned."
+          })
+
+          delete this.latencyProfiles[requestId]
+          return
+        }
       }
 
       if (sectorModel.gameMode === 'pvp') {
