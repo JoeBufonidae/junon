@@ -2817,6 +2817,13 @@ class MatchmakerServer {
         return
       }
 
+      // a locked world cannot be overwritten by an import
+      if (await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sectorUid)) {
+        delete this.currentImports[sectorUid]
+        res.end(JSON.stringify({ error: "This world has been locked." }))
+        return
+      }
+
       let buffer = await WorldSerializer.decompressGzip(saveData)
       let version = WorldSerializer.parseSaveFileVersion(buffer)
       let sectorData = WorldSerializer.parseSaveGame(buffer, version)
