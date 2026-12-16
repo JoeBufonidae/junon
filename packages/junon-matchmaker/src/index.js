@@ -592,6 +592,38 @@ class MatchmakerServer {
       res.end()
     })
 
+    app.options('/my_powers', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // tells the homepage which mod buttons to show; the account comes only from the verified token
+    app.post('/my_powers', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken) {
+            res.end(JSON.stringify({ error: "Missing idToken. Make sure you are properly logged in." }))
+            return
+          }
+
+          let uid = await this.getUidFromRequest(body.idToken, body.uid)
+          if (!uid) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          res.end(JSON.stringify({ success: { powers: Privileges.getPowers(uid) } }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error reading powers." }))
+        }
+      })
+    })
+
     app.options('/my_privilege_switches', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
