@@ -44,6 +44,7 @@ const SectorBan = require("junon-common/db/sector_ban")
 const Sequelize = require("sequelize")
 const sequelize = require("junon-common/db/sequelize")
 const PrivilegeSwitchLoader = require("junon-common/privilege_switch_loader")
+const PrivilegeSwitchService = require("junon-common/privilege_switch_service")
 const MiniGame = require("./minigame")
 const WorldSerializer = require("junon-common/world_serializer")
 const Op = Sequelize.Op;
@@ -589,6 +590,71 @@ class MatchmakerServer {
       res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
       res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
       res.end()
+    })
+
+    app.options('/my_privilege_switches', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.options('/set_privilege_switch', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // an account can only read and change its OWN ignore switches; the account comes from the verified token
+    app.post('/my_privilege_switches', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken) {
+            res.end(JSON.stringify({ error: "Missing idToken. Make sure you are properly logged in." }))
+            return
+          }
+
+          let uid = await this.getUidFromRequest(body.idToken, body.uid)
+          let switches = uid ? PrivilegeSwitchService.listOwn(uid) : null
+          if (!switches) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          res.end(JSON.stringify({ success: switches }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error reading switches." }))
+        }
+      })
+    })
+
+    app.post('/set_privilege_switch', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken) {
+            res.end(JSON.stringify({ error: "Missing idToken. Make sure you are properly logged in." }))
+            return
+          }
+
+          let uid = await this.getUidFromRequest(body.idToken, body.uid)
+          if (!uid) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let result = await PrivilegeSwitchService.changeOwn(uid, body.power, body.enabled, undefined, (message) => LOG.error(message))
+          res.end(JSON.stringify(result))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error changing the switch." }))
+        }
+      })
     })
 
     app.options('/give_badge', (res, req) => {
