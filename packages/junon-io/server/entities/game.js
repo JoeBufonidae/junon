@@ -2092,7 +2092,7 @@ async setGameMode(gameMode) {
     socket.isJoinPending = true
     try {
       if (await this.isLockedOut(data)) {
-        this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been banned." })
+        this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been locked." })
         return
       }
 

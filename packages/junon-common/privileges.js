@@ -10,7 +10,8 @@ const POWERS = Object.freeze([
   "ignoreMutes",
   "ignoreKicks",
   "ignoreBans",
-  "largeWorlds"
+  "largeWorlds",
+  "joinLockedWorld"
 ])
 
 // account uid -> list of powers. To add a mod later: add a line here with only the powers they should get.

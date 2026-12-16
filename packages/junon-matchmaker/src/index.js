@@ -1377,7 +1377,7 @@ class MatchmakerServer {
         let devUid = data.idToken ? await this.getUidFromRequest(data.idToken, data.uid) : null
         if (!BannedWorldService.canEnter(worldLock, devUid)) {
           this.socketUtil.emit(socket, responseEventName, {
-            error: "This world has been banned."
+            error: "This world has been locked."
           })
 
           delete this.latencyProfiles[requestId]

@@ -4,7 +4,7 @@ const Privileges = require("./privileges")
 const getLock = (models, sectorUid) => models.BannedWorld.findOne({ where: { sectorUid: sectorUid } })
 
 // uid must come from a verified login
-const canEnter = (lock, uid) => !lock || (!!uid && Privileges.hasPower(uid, "banWorld"))
+const canEnter = (lock, uid) => !lock || (!!uid && Privileges.hasPower(uid, "joinLockedWorld"))
 
 const lockWorld = async (models, { sectorUid, reason, bannedBy }) => {
   const sector = await models.Sector.findOne({ where: { uid: sectorUid }, attributes: ["uid", "isPrivate"] })

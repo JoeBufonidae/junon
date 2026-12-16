@@ -217,7 +217,7 @@ class RemoteEventHandler {
       return
     }
     if (await game.isLockedOut(data)) {
-      this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been banned." })
+      this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been locked." })
       return
     }
     if (game.hasPlayerAlreadyJoined({ sessionId: socket.sessionId })) return
