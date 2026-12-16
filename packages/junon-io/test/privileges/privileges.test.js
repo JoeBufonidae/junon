@@ -7,7 +7,7 @@ describe("privileges", () => {
   test("the power names are exactly the agreed list", () => {
     expect(Privileges.POWERS).toEqual([
       "banWorld", "globalBan", "giveBadge", "viewBanList",
-      "ignoreMutes", "ignoreKicks", "ignoreBans"
+      "ignoreMutes", "ignoreKicks", "ignoreBans", "largeWorlds"
     ])
   })
 

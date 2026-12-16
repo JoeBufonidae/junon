@@ -9,7 +9,8 @@ const POWERS = Object.freeze([
   "viewBanList",
   "ignoreMutes",
   "ignoreKicks",
-  "ignoreBans"
+  "ignoreBans",
+  "largeWorlds"
 ])
 
 // account uid -> list of powers. To add a mod later: add a line here with only the powers they should get.

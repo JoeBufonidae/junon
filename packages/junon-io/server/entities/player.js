@@ -1,6 +1,7 @@
 const p2 = require("p2")
 const vec2 = p2.vec2
 const ExceptionReporter = require('junon-common/exception_reporter')
+const Privileges = require('junon-common/privileges')
 const Constants = require('../../common/constants.json')
 const PlayerCommon = require('../../common/entities/player_common')
 const Destroyable = require('../../common/interfaces/destroyable')
@@ -701,12 +702,11 @@ class Player extends BaseEntity {
   }
 
   isMod() {
-    return this.uid === '5t1H4HSXgGRzCw0isgiwxBf2cXn2' 
+    return Privileges.isPrivileged(this.uid)
   }
 
   isGameDev() {
-    return this.uid === 'jEleFj7LAVhfv8FwLEKejEj6ESx2' ||
-           this.uid === '5t1H4HSXgGRzCw0isgiwxBf2cXn2'
+    return Privileges.isPrivileged(this.uid)
   }
 
   createSurvivalTool() {

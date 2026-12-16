@@ -34,6 +34,7 @@ const queryString = require('querystring')
 const util = require('util')
 const User = require("junon-common/db/user")
 const ModeratorGiveableBadges = require("junon-common/moderator_giveable_badges")
+const Privileges = require("junon-common/privileges")
 const SectorModel = require("junon-common/db/sector")
 const Favorite = require("junon-common/db/favorite")
 const IpBan = require("junon-common/db/ip_ban")
@@ -358,20 +359,15 @@ class MatchmakerServer {
     return ["sectors", namespace, sectorUid, "sector.sav"].join("/")
   }
 
-  async isMod(idToken, targetUid) {
+  async isMod(idToken, targetUid, power) {
     let uid = await this.getUidFromRequest(idToken, targetUid)
     if (!uid) return false
 
-    let modIds = [
-      "5t1H4HSXgGRzCw0isgiwxBf2cXn2", 
-      "jEleFj7LAVhfv8FwLEKejEj6ESx2"
-    ]
-
-    if (modIds.indexOf(uid) !== -1) {
-      return true
+    if (power) {
+      return Privileges.hasPower(uid, power)
     }
 
-    return false
+    return Privileges.isPrivileged(uid)
   }
 
   initServerForPlayers() {
@@ -609,7 +605,7 @@ class MatchmakerServer {
             return
           }
 //here
-          let isMod = await this.isMod(body.idToken) 
+          let isMod = await this.isMod(body.idToken, undefined, "giveBadge")
           if (!isMod) {
             let data = {error: "Invalid credentials." }
             res.end(JSON.stringify(data))
@@ -1021,8 +1017,7 @@ class MatchmakerServer {
       let maxColCount = 128
 
       if (uid) {
-        if (uid === "jEleFj7LAVhfv8FwLEKejEj6ESx2" ||
-            uid === "5t1H4HSXgGRzCw0isgiwxBf2cXn2") {
+        if (Privileges.hasPower(uid, "largeWorlds")) {
           maxRowCount = 256
           maxColCount = 256
         }
@@ -2985,7 +2980,7 @@ class MatchmakerServer {
 
       let query = queryString.decode(req.getQuery())
 
-      let isMod = await this.isMod(query.idToken, query.uid)
+      let isMod = await this.isMod(query.idToken, query.uid, "viewBanList")
       if (!isMod) {
         let data = { error: "Invalid credentails." }
         res.end(JSON.stringify(data))
