@@ -2176,14 +2176,13 @@ class Main {
         this.gameExplorer.addMyColonies(saveEntries)
         this.gameExplorer.addFavoriteColonies(favorites)
 
-        if (this.isModerator()) {
-          document.body.classList.add("moderator")
-        }
       }
 
       this.onUserAuthenticated()
     } else {
       // No user is signed in.
+      this.powers = []
+      this.applyModeratorUi()
       this.showAuthContainer()
       this.hideUsernameContainer()
     }
@@ -2201,19 +2200,53 @@ class Main {
     this.receivedFriendRequests[data.uid] = data
   }
 
+  getPowers() {
+    return this.powers || []
+  }
+
+  hasPower(power) {
+    return this.getPowers().indexOf(power) !== -1
+  }
+
+  // true if the SERVER says this account has at least one mod power (replaces the old username list)
   isModerator() {
-    if (!this.userData) return false
-    let mods = ["kuroro", "BigTforLife", "superaaron"]
-    return mods.indexOf(this.userData.username) !== -1
+    return this.getPowers().length > 0
+  }
+
+  // asks the server which mod powers this login has; the buttons only follow the server's answer
+  async fetchPowers() {
+    this.powers = []
+    this.applyModeratorUi()
+
+    try {
+      let idToken = await this.getFirebaseIdToken()
+      if (!idToken) return
+
+      let url = Config[env].matchmakerUrl + "my_powers"
+      ClientHelper.httpPost(url, { idToken: idToken }, {
+        success: (result) => {
+          try {
+            let data = JSON.parse(result)
+            if (data.success && Array.isArray(data.success.powers)) {
+              this.powers = data.success.powers
+              this.applyModeratorUi()
+            }
+          } catch(e) {}
+        },
+        error: () => {}
+      })
+    } catch(e) {}
+  }
+
+  // each mod button shows only for its own power (the server still checks every action)
+  applyModeratorUi() {
+    document.body.classList.toggle("moderator", this.hasPower("banWorld"))
+    document.querySelector(".open_ban_list_btn").style.display = this.hasPower("viewBanList") ? 'block' : 'none'
+    document.querySelector(".open_event_badges_btn").style.display = this.hasPower("giveBadge") ? 'block' : 'none'
   }
 
   async onUserAuthenticated() {
-    let isMod = this.isModerator()
-
-    if (isMod) {
-      document.querySelector(".open_ban_list_btn").style.display = 'block'
-      document.querySelector(".open_event_badges_btn").style.display = 'block'
-    }
+    this.fetchPowers()
 
     this.isUserAuthenticated = true
     if (this.isReadyToPresence()) {
