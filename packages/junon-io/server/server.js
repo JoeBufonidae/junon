@@ -937,6 +937,17 @@ class Server {
     }
   }
 
+  async onCloseLockedWorld(data) {
+    let game = this.games[data.sectorUid]
+    if (!game) return
+    try {
+      await game.prepareRemove()
+    } catch(e) {
+      LOG.error("could not save locked world " + data.sectorUid + ": " + e.message)
+      await game.remove()
+    }
+  }
+
   async onKickPlayer(data) {
     let players = await this.getPlayersBy({ ipAddress: data.ip, username: data.username })
     let player = players[0]
@@ -1071,6 +1082,9 @@ class Server {
           break
         case "BanWorldAndOwner":
           this.onBanWorldAndOwner(data)
+          break
+        case "CloseLockedWorld":
+          this.onCloseLockedWorld(data)
           break
         case "KickPlayer":
           this.onKickPlayer(data)
