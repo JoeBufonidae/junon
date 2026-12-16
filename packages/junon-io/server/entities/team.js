@@ -685,7 +685,13 @@ class Team extends BaseTransientEntity {
     }
   }
 
+  // true if this person is a privileged account whose "ignore" switch is on (mutes, kicks and bans cannot touch them)
+  hasIgnorePower(member, power) {
+    return !!member && require("junon-common/privileges").isPowerActive(member.uid, power)
+  }
+
   canKick(user, member) {
+    if (this.hasIgnorePower(member, "ignoreKicks")) return false
     if (user.isSectorOwner()) return true
     if (member.isSectorOwner()) return false
 
@@ -695,6 +701,7 @@ class Team extends BaseTransientEntity {
   canBan(user, member) {
     // the world owner can never be banned from their own world (even by a game dev)
     if (member.isSectorOwner()) return false
+    if (this.hasIgnorePower(member, "ignoreBans")) return false
     if (user.isGameDev()) return true
     if (user.isSectorOwner()) return true
 
@@ -748,6 +755,7 @@ class Team extends BaseTransientEntity {
   // can this user ban someone who has left the world? same rules as an online ban; the world owner is always safe
   canBanOffline(user, member) {
     if (member.uid && member.uid === this.game.creatorUid) return false
+    if (this.hasIgnorePower(member, "ignoreBans")) return false
     if (user.isGameDev()) return true
     if (user.isSectorOwner()) return true
 
@@ -1005,6 +1013,7 @@ class Team extends BaseTransientEntity {
   isBanned(ip, uid) {
     // the world owner can never be banned from their own world
     if (uid && uid === this.game.creatorUid) return false
+    if (uid && this.hasIgnorePower({ uid: uid }, "ignoreBans")) return false
 
     if (!uid && this.isOnIpBlacklist(ip)) return true
     if (uid && this.isOnUidBlacklist(uid)) return true

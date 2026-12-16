@@ -25,6 +25,8 @@ class Mute extends BaseCommand {
         player.mute()
         player.showChatError("You have been muted")
         caller.showChatSuccess(player.getName() + " has been muted")
+      } else {
+        caller.showChatError("unable to mute " + player.getName())
       }
     })    
   }

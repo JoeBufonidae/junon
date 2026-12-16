@@ -3332,7 +3332,7 @@ class Player extends BaseEntity {
   }
 
   canBeMuted() {
-    return !this.isSectorOwner()
+    return !this.isSectorOwner() && !Privileges.isPowerActive(this.uid, "ignoreMutes")
   }
 
   mute() {
