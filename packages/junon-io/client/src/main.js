@@ -11,6 +11,7 @@ const SettingsMenu = require("./components/settings_menu")
 const MiniGameDetailsMenu = require("./components/minigame_details_menu")
 const BanManager = require("./components/ban_manager")
 const EventBadgeManager = require("./components/event_badge_manager")
+const ModMenu = require("./components/mod_menu")
 const GameConnection = require("./components/game_connection")
 const ExceptionReporter = require("./util/exception_reporter")
 const ClientHelper = require("./util/client_helper")
@@ -804,6 +805,7 @@ class Main {
   initBanManagerMenu() {
     this.banManager = new BanManager(this)
     this.eventBadgeManager = new EventBadgeManager(this)
+    this.modMenu = new ModMenu(this)
   }
 
   getCookieInstance() {
@@ -1459,6 +1461,7 @@ class Main {
     document.querySelector(".invite_link_copy_btn").addEventListener("click", this.onCopyInviteLinkBtnCLick.bind(this), true)
     document.querySelector(".open_ban_list_btn").addEventListener("click", this.onOpenBanListClick.bind(this), true)
     document.querySelector(".open_event_badges_btn").addEventListener("click", this.onOpenEventBadgesMenu.bind(this), true)
+    document.querySelector(".open_mod_menu_btn").addEventListener("click", this.onOpenModMenu.bind(this), true)
 
     // disable right click because it causes some keyup event listener not firing bug (that causes player to move indefinitely)
     document.addEventListener("contextmenu", function(e){
@@ -1516,6 +1519,10 @@ class Main {
 
   onOpenEventBadgesMenu() {
     this.eventBadgeManager.open()
+  }
+
+  onOpenModMenu() {
+    this.modMenu.open()
   }
 
   onCopyInviteLinkBtnCLick() {
@@ -2243,6 +2250,8 @@ class Main {
     document.body.classList.toggle("moderator", this.hasPower("banWorld"))
     document.querySelector(".open_ban_list_btn").style.display = this.hasPower("viewBanList") ? 'block' : 'none'
     document.querySelector(".open_event_badges_btn").style.display = this.hasPower("giveBadge") ? 'block' : 'none'
+    let hasIgnorePower = this.hasPower("ignoreMutes") || this.hasPower("ignoreKicks") || this.hasPower("ignoreBans")
+    document.querySelector(".open_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
   }
 
   async onUserAuthenticated() {
