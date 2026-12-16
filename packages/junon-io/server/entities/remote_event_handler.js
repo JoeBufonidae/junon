@@ -202,7 +202,7 @@ class RemoteEventHandler {
     player.respawnIfReady()
     this.getSocketUtil().emit(socket, "Respawn", {})
   }
-  onResumeGame(player, data, socket) {
+  async onResumeGame(player, data, socket) {
     socket.screenWidth = data.screenWidth
     socket.screenHeight = data.screenHeight
     socket.sessionId = data.sessionId
@@ -214,6 +214,10 @@ class RemoteEventHandler {
     }
     if (!game.isReady()) {
       this.getSocketUtil().emit(socket, "CantJoin", { message: "Game is not ready yet. Try again in a few seconds." })
+      return
+    }
+    if (await game.isLockedOut(data)) {
+      this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been banned." })
       return
     }
     if (game.hasPlayerAlreadyJoined({ sessionId: socket.sessionId })) return

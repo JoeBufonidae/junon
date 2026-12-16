@@ -1,3 +1,5 @@
+const BannedWorld = require("junon-common/db/banned_world")
+const BannedWorldService = require("junon-common/banned_world_service")
 const Constants = require('../../common/constants.json')
 const SAT = require('sat')
 const LOG = require('junon-common/logger')
@@ -2070,11 +2072,30 @@ async setGameMode(gameMode) {
     return msg
   }
 
+  // true when this world is banned and the person is not a verified privileged account
+  async isLockedOut(data) {
+    try {
+      let lock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, this.getSectorUid())
+      if (!lock) return false
+
+      let uid = data && data.idToken ? await this.server.getUidFromRequest(data.idToken, data.uid) : null
+      return !BannedWorldService.canEnter(lock, uid)
+    } catch(e) {
+      LOG.error("could not check world ban: " + e.message)
+      return true
+    }
+  }
+
   async join(socket, data) {
     // FIX: ignore repeated join requests on a connection while one is still in progress
     if (socket.isJoinPending) return
     socket.isJoinPending = true
     try {
+      if (await this.isLockedOut(data)) {
+        this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been banned." })
+        return
+      }
+
       await this.joinInner(socket, data)
     } finally {
       socket.isJoinPending = false
