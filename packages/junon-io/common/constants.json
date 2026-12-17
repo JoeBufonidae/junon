@@ -4475,6 +4475,7 @@
       "description": "Hat that santa wears"
     },
     "SpaceSuit": {
+      "walkStaminaLimitDelta": -15,
       "parent": "Equipments.BaseEquipment",
       "width": 64,
       "height": 64,

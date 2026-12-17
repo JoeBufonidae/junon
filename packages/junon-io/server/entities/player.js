@@ -3174,6 +3174,13 @@ class Player extends BaseEntity {
         break
     }
 
+    // per-suit change to the walk limit: "walkStaminaLimitDelta" in constants.json (negative tires faster)
+    if (activityType === "walk") {
+      const armor = this.getArmorEquipment()
+      const delta = (armor && armor.getConstants().walkStaminaLimitDelta) || 0
+      result = Math.max(1, result + delta)
+    }
+
     return result
   }
 
