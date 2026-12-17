@@ -1462,6 +1462,7 @@ class Main {
     document.querySelector(".open_ban_list_btn").addEventListener("click", this.onOpenBanListClick.bind(this), true)
     document.querySelector(".open_event_badges_btn").addEventListener("click", this.onOpenEventBadgesMenu.bind(this), true)
     document.querySelector(".open_mod_menu_btn").addEventListener("click", this.onOpenModMenu.bind(this), true)
+    document.querySelector(".main_menu .ingame_mod_menu_btn").addEventListener("click", this.onOpenModMenu.bind(this), true)
 
     // disable right click because it causes some keyup event listener not firing bug (that causes player to move indefinitely)
     document.addEventListener("contextmenu", function(e){
@@ -2252,6 +2253,7 @@ class Main {
     document.querySelector(".open_event_badges_btn").style.display = this.hasPower("giveBadge") ? 'block' : 'none'
     let hasIgnorePower = this.hasPower("ignoreMutes") || this.hasPower("ignoreKicks") || this.hasPower("ignoreBans")
     document.querySelector(".open_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
+    document.querySelector(".main_menu .ingame_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
   }
 
   async onUserAuthenticated() {

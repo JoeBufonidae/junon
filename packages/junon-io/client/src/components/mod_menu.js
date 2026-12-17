@@ -25,6 +25,7 @@ class ModMenu {
   }
 
   open() {
+    document.body.appendChild(this.menuEl)
     this.menuEl.style.display = "block"
     this.refresh()
   }

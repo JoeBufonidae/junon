@@ -9698,6 +9698,9 @@ body.imposter_mode .minigame_poster {
 
 #mod_menu_container {
     font-family: 'cc';
+    z-index: 10000;
+    max-height: 80vh;
+    overflow-y: auto;
 }
 
 #mod_menu_container .mod_switch_row {
