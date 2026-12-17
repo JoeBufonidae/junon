@@ -7,7 +7,7 @@ describe("privileges", () => {
   test("the power names are exactly the agreed list", () => {
     expect(Privileges.POWERS).toEqual([
       "banWorld", "globalBan", "giveBadge", "viewBanList",
-      "ignoreMutes", "ignoreKicks", "ignoreBans", "largeWorlds", "joinLockedWorld"
+      "ignoreMutes", "ignoreKicks", "ignoreBans", "largeWorlds", "joinLockedWorld", "deleteWorld"
     ])
   })
 
@@ -15,12 +15,17 @@ describe("privileges", () => {
     expect(Object.isFrozen(Privileges.POWERS)).toBe(true)
   })
 
-  test("both known accounts have every power", () => {
-    for (const uid of [OWNER_UID, DEV_UID]) {
-      expect(Privileges.isPrivileged(uid)).toBe(true)
-      for (const power of Privileges.POWERS) {
-        expect(Privileges.hasPower(uid, power)).toBe(true)
-      }
+  test("the owner account has every power", () => {
+    expect(Privileges.isPrivileged(OWNER_UID)).toBe(true)
+    for (const power of Privileges.POWERS) {
+      expect(Privileges.hasPower(OWNER_UID, power)).toBe(true)
+    }
+  })
+
+  test("the old owner has every power except deleting worlds", () => {
+    expect(Privileges.isPrivileged(DEV_UID)).toBe(true)
+    for (const power of Privileges.POWERS) {
+      expect(Privileges.hasPower(DEV_UID, power)).toBe(power !== "deleteWorld")
     }
   })
 

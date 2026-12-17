@@ -903,7 +903,7 @@ class MatchmakerServer {
       this.readJson(res).then(async (body) => {
         try {
           let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
-          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+          if (!uid || !Privileges.hasPower(uid, "deleteWorld")) {
             res.end(JSON.stringify({ error: "Invalid credentials." }))
             return
           }

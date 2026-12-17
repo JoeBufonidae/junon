@@ -11,13 +11,15 @@ const POWERS = Object.freeze([
   "ignoreKicks",
   "ignoreBans",
   "largeWorlds",
-  "joinLockedWorld"
+  "joinLockedWorld",
+  "deleteWorld"
 ])
 
 // account uid -> list of powers. To add a mod later: add a line here with only the powers they should get.
 const ACCOUNTS = new Map([
   ["5t1H4HSXgGRzCw0isgiwxBf2cXn2", POWERS],
-  ["jEleFj7LAVhfv8FwLEKejEj6ESx2", POWERS]
+  // the old owner keeps every power except deleting worlds, so nothing he does is permanent
+  ["jEleFj7LAVhfv8FwLEKejEj6ESx2", POWERS.filter((power) => power !== "deleteWorld")]
 ])
 
 function getPowers(uid) {
