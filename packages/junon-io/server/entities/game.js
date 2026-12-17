@@ -2643,11 +2643,25 @@ async setGameMode(gameMode) {
     return result
   }
 
+  // world ban check for players who are reconnecting
+  rejectBannedResume(socket, uid, isVerified, team) {
+    if (uid && (uid === this.creatorUid || require("junon-common/privileges").isPowerActive(uid, "ignoreBans"))) return false
+
+    const ip = Helper.getSocketRemoteAddress(socket)
+    // without a verified login the IP ban counts as well
+    const banned = [team, this.getCreatorTeam()].some((t) => t && ((uid && t.isBanned(ip, uid)) || (!isVerified && t.isBanned(ip))))
+    if (banned) {
+      this.getSocketUtil().emit(socket, "CantJoin", { message: "Previously kicked or banned from the team. Unable to join" })
+    }
+    return banned
+  }
+
   async resumeSession(socket, sessionId) {
     let existingPlayer = this.getPlayerBySessionId(sessionId)
 
     // player state still in game, simply reattach
     if (existingPlayer) {
+      if (this.rejectBannedResume(socket, existingPlayer.getUid(), false)) return true
       this.resumeSessionForExistingPlayer(existingPlayer, socket)
       return true
     }
@@ -2655,6 +2669,7 @@ async setGameMode(gameMode) {
     let existingPlayerData = this.getPlayerDataBySessionId(sessionId)
 
     if (existingPlayerData) {
+      if (this.rejectBannedResume(socket, existingPlayerData.data.uid, false, existingPlayerData.getTeam())) return true
       existingPlayerData.data.isAuthenticated = true
       let player = this.createPlayerFromPlayerData(socket, existingPlayerData)
       player.setLocale(socket.locale)
@@ -2700,6 +2715,8 @@ async setGameMode(gameMode) {
       return null
     }
 
+    if (this.rejectBannedResume(socket, uid, true)) return null
+
     let existingPlayer = this.getPlayerByUID(uid)
     if (existingPlayer) {
       this.handleExistingLoggedInPlayer(socket, existingPlayer)
@@ -2713,6 +2730,7 @@ async setGameMode(gameMode) {
     }
 
     let team = playerData.getTeam()
+    if (team && this.rejectBannedResume(socket, uid, true, team)) return null
     if (!team) {
       if (this.isPvP()) {
         delete playerData.data["team"]
