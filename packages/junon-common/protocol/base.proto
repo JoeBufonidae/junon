@@ -1300,6 +1300,9 @@ message SectorBan {
   uint32 id        = 1;
   string username  = 3;
   string sectorUid = 4;
+  string reason    = 5;
+  uint32 dayCount  = 6;
+  string bannedBy  = 7;
 }
 
 message Inventory {

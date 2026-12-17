@@ -6905,6 +6905,12 @@ html[lang='ja'] .game_mode_description {
     display: inline-block;
 }
 
+.ban_details {
+    font-size: 14px;
+    color: #aaa;
+    padding-bottom: 4px;
+}
+
 .activity_log_stat {
     padding: 0px 4px;
 }

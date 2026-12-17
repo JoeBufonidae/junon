@@ -2195,6 +2195,15 @@ class TeamMenu extends BaseMenu {
     return ul
   }
 
+  getBanDetailsHTML(sectorBan) {
+    let esc = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;")
+    let days = sectorBan.dayCount ? sectorBan.dayCount + (sectorBan.dayCount === 1 ? " day" : " days") : "Permanent"
+    let parts = [days]
+    if (sectorBan.reason) parts.push("Reason: " + esc(sectorBan.reason))
+    if (sectorBan.bannedBy) parts.push("By: " + esc(sectorBan.bannedBy))
+    return "<div class='ban_details'>" + parts.join(" | ") + "</div>"
+  }
+
   createBanListHTML(banList) {
     let ul = "<ul>"
 
@@ -2203,6 +2212,7 @@ class TeamMenu extends BaseMenu {
         let li = "<li class='banned_member' data-ban-id='" + sectorBan.id + "'>" +
                    "<span class='banned_username'>" + sectorBan.username + "</span>" +
                    "<span class='unban_btn'>" + i18n.t('unban') + "</span>" +
+                   this.getBanDetailsHTML(sectorBan) +
                  "</li>"
         ul += li
       }

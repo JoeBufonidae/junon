@@ -1104,6 +1104,9 @@ initSettings(entities) {
   // display name so the team menu can show it and offer Unban. The ip is never sent to players.
   getBanListEntry(sectorBan) {
     let entry = Object.assign({}, sectorBan.dataValues)
+    entry.reason = entry.reason || ""
+    entry.dayCount = entry.dayCount || 0
+    entry.bannedBy = entry.bannedBy || ""
     if (!entry.username) {
       let label = "Guest"
       if (entry.createdAt) {
