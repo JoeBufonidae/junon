@@ -757,6 +757,48 @@ class MatchmakerServer {
       })
     })
     
+    app.post('/find_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let text = String(body.query || "").trim().slice(0, 100)
+          if (!text) {
+            res.end(JSON.stringify({ error: "Enter a world name or player name." }))
+            return
+          }
+          let like = text.replace(/[\\%_]/g, "\\$&")
+          let attributes = ["uid", "name", "creatorUid", "isPrivate", "gameMode", "daysAlive"]
+
+          let byName = await SectorModel.findAll({ where: { name: { [Op.substring]: like } }, attributes: attributes, order: [["daysAlive", "DESC"]], limit: 20 })
+
+          let owners = await User.findAll({ where: { username: text }, attributes: ["uid"], limit: 5 })
+          let byOwner = owners.length ? await SectorModel.findAll({ where: { creatorUid: owners.map((owner) => owner.uid) }, attributes: attributes, limit: 20 }) : []
+
+          let worlds = new Map()
+          for (let sector of byOwner.concat(byName)) worlds.set(sector.uid, sector)
+
+          let results = []
+          for (let sector of worlds.values()) {
+            let owner = sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid }, attributes: ["username"] }) : null
+            let lock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sector.uid)
+            results.push({ uid: sector.uid, name: sector.name, owner: owner ? owner.username : "guest", gameMode: sector.gameMode, daysAlive: sector.daysAlive, isPrivate: !!sector.isPrivate, isLocked: !!lock })
+          }
+
+          res.end(JSON.stringify({ success: true, worlds: results }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error finding worlds: " + e.message }))
+        }
+      })
+    })
+
     app.post('/lock_world', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       this.readJson(res).then(async (body) => {
