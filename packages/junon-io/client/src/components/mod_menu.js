@@ -56,6 +56,10 @@ class ModMenu {
     const section = document.createElement("div")
     section.style.marginTop = "20px"
     section.innerHTML =
+      "<p>Find a world (name, or full player name)</p>" +
+      "<input type='text' class='mod_find_input' style='width: 70%; color: black'> " +
+      "<button class='mod_find_btn ui_btn'>Search</button>" +
+      "<div class='mod_find_results' style='max-height: 200px; overflow-y: auto'></div>" +
       "<p>World link or ID</p>" +
       "<input type='text' class='mod_world_input' style='width: 90%; color: black'>" +
       "<p>Reason</p>" +
@@ -75,9 +79,46 @@ class ModMenu {
     this.infoEl.parentNode.appendChild(section)
     this.worldEl = section
 
+    section.querySelector(".mod_find_btn").addEventListener("click", () => { this.findWorlds() })
     section.querySelector(".mod_lock_btn").addEventListener("click", () => { this.worldAction("lock_world") })
     section.querySelector(".mod_unlock_btn").addEventListener("click", () => { this.worldAction("unlock_world") })
     section.querySelector(".mod_ban_world_btn").addEventListener("click", () => { this.worldAction("ban_world") })
+  }
+
+  async findWorlds() {
+    const results = this.worldEl.querySelector(".mod_find_results")
+    const query = this.worldEl.querySelector(".mod_find_input").value.trim()
+    if (!query) {
+      results.textContent = "Enter a world name or player name."
+      return
+    }
+
+    results.textContent = "Searching..."
+    const idToken = await this.main.getFirebaseIdToken()
+    if (!idToken) {
+      results.textContent = "Please log in."
+      return
+    }
+
+    const data = await this.post("find_worlds", { idToken: idToken, query: query })
+    if (data.error || !data.worlds) {
+      results.textContent = data.error || "Something went wrong."
+      return
+    }
+
+    results.textContent = data.worlds.length ? "" : "No worlds found."
+    data.worlds.forEach((world) => {
+      const row = document.createElement("button")
+      row.className = "ui_btn"
+      row.style.cssText = "display: block; width: 100%; margin-top: 5px; text-align: left"
+      row.textContent = world.name + " | by " + world.owner + " | " + world.gameMode + " | day " + world.daysAlive +
+        (world.isLocked ? " | LOCKED" : (world.isPrivate ? " | private" : ""))
+      row.addEventListener("click", () => {
+        this.worldEl.querySelector(".mod_world_input").value = world.uid
+        this.worldEl.querySelector(".mod_world_status").innerText = "Selected: " + world.name + " by " + world.owner
+      })
+      results.appendChild(row)
+    })
   }
 
   getWorldId() {
