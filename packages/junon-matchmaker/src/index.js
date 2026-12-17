@@ -913,13 +913,7 @@ class MatchmakerServer {
           }
 
           if (body.sectorUid) {
-            // ban sector and owner
-            const gameServerSocket = this.gameServerSockets[body.host]
-
-            this.socketUtil.emit(gameServerSocket, "BanWorldAndOwner", {
-              creatorUid: body.creatorUid,
-              sectorUid: body.sectorUid
-            })
+            res.end(JSON.stringify({ error: "Ban World moved to the Mod menu, please refresh." }))
             return
           }
 
