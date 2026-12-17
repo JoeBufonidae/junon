@@ -19,6 +19,7 @@ class ModMenu {
     this.isBusy = false
 
     this.menuEl.querySelector(".cancel_btn").addEventListener("click", this.close.bind(this))
+    this.buildWorldSection()
   }
 
   open() {
@@ -49,6 +50,82 @@ class ModMenu {
         }
       })
     })
+  }
+
+  buildWorldSection() {
+    const section = document.createElement("div")
+    section.style.marginTop = "20px"
+    section.innerHTML =
+      "<p>World link or ID</p>" +
+      "<input type='text' class='mod_world_input' style='width: 90%; color: black'>" +
+      "<p>Reason</p>" +
+      "<input type='text' class='mod_world_reason' style='width: 90%; color: black'>" +
+      "<div style='margin-top: 10px'>" +
+        "<button class='mod_lock_btn ui_btn'>Lock</button> " +
+        "<button class='mod_unlock_btn ui_btn'>Unlock</button>" +
+      "</div>" +
+      "<div style='margin-top: 20px'>" +
+        "<label><input type='checkbox' class='mod_ban_owner' checked> Also ban the owner</label>" +
+        "<p>Days (blank = permanent)</p>" +
+        "<input type='number' min='1' class='mod_ban_days' style='color: black'> " +
+        "<button class='mod_ban_world_btn ui_btn' style='background-color: #bf5036'>Ban World (delete)</button>" +
+      "</div>" +
+      "<p class='mod_world_status'></p>"
+
+    this.infoEl.parentNode.appendChild(section)
+    this.worldEl = section
+
+    section.querySelector(".mod_lock_btn").addEventListener("click", () => { this.worldAction("lock_world") })
+    section.querySelector(".mod_unlock_btn").addEventListener("click", () => { this.worldAction("unlock_world") })
+    section.querySelector(".mod_ban_world_btn").addEventListener("click", () => { this.worldAction("ban_world") })
+  }
+
+  getWorldId() {
+    const text = this.worldEl.querySelector(".mod_world_input").value.trim()
+    const match = text.match(/[?&]e=([^&#]+)/)
+    return match ? decodeURIComponent(match[1]) : text
+  }
+
+  async worldAction(route) {
+    if (this.isBusy) return
+
+    const status = this.worldEl.querySelector(".mod_world_status")
+    const sectorUid = this.getWorldId()
+    if (!sectorUid) {
+      status.innerText = "Enter a world link or ID."
+      return
+    }
+
+    const banOwner = this.worldEl.querySelector(".mod_ban_owner").checked
+    const dayCount = this.worldEl.querySelector(".mod_ban_days").value
+    const reason = this.worldEl.querySelector(".mod_world_reason").value
+
+    if (route === "lock_world" && !window.confirm("Lock world " + sectorUid + "? Players will be removed. A guest world gets deleted.")) return
+    if (route === "ban_world") {
+      const owner = banOwner ? " The owner will be banned " + (dayCount ? "for " + dayCount + " days." : "permanently.") : ""
+      if (!window.confirm("PERMANENTLY DELETE world " + sectorUid + "?" + owner + " This cannot be undone.")) return
+    }
+
+    this.isBusy = true
+    try {
+      const idToken = await this.main.getFirebaseIdToken()
+      if (!idToken) {
+        status.innerText = "Please log in."
+        return
+      }
+
+      status.innerText = "Working..."
+      const data = await this.post(route, { idToken: idToken, sectorUid: sectorUid, reason: reason, banOwner: banOwner, dayCount: dayCount })
+
+      if (data.error || !data.success) {
+        status.innerText = data.error || "Something went wrong."
+        return
+      }
+
+      status.innerText = typeof data.success === "string" ? data.success : (route === "lock_world" ? "World locked." : "World unlocked.")
+    } finally {
+      this.isBusy = false
+    }
   }
 
   async refresh() {
