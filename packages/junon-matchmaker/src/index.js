@@ -2891,6 +2891,8 @@ class MatchmakerServer {
             [Op.ne]: true
           }
         },
+        // never send the save data column
+        attributes: ['uid', 'name', 'daysAlive', 'creatorUid', 'screenshot', 'gameMode', 'isPrivate', 'upvoteCount', 'downvoteCount', 'rating', 'createdAt', 'updatedAt'],
         order: [['daysAlive', 'DESC']],
         limit: 50
       })
