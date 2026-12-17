@@ -551,7 +551,8 @@ class Server {
 
   async getUidFromRequest(idToken, uid) {
     if (env === 'test') return uid
-    if (env !== 'development' && !idToken) return uid
+    // without a token the sent uid is unproven, so it must never be a privileged account
+    if (env !== 'development' && !idToken) return require('junon-common/privileges').isPrivileged(uid) ? null : uid
     return await FirebaseAdminHelper.verifyIdToken(idToken)
   }
 
