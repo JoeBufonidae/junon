@@ -698,6 +698,45 @@ class MatchmakerServer {
       res.end()
     })
 
+    app.post('/remove_badge', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken || !(await this.isMod(body.idToken, undefined, "giveBadge"))) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let badge = ModeratorGiveableBadges.find((entry) => entry.id === body.badgeId)
+          if (!badge) {
+            res.end(JSON.stringify({ error: "Invalid badge." }))
+            return
+          }
+
+          let user = body.username ? await User.findOne({ where: { username: body.username } }) : null
+          if (!user) {
+            res.end(JSON.stringify({ error: "That username doesn't exist" }))
+            return
+          }
+
+          let userBadges = user.badges ? user.badges.split(',').filter(Boolean) : []
+          if (userBadges.indexOf(badge.id) === -1) {
+            res.end(JSON.stringify({ success: body.username + " doesn't have the " + badge.name + " badge." }))
+            return
+          }
+
+          user.badges = userBadges.filter((id) => id !== badge.id).join(',')
+          await user.save()
+
+          res.end(JSON.stringify({ success: "Removed the " + badge.name + " badge from " + body.username + "." }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error removing badge." }))
+        }
+      })
+    })
+
     app.post('/give_badge', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       this.readJson(res).then(async (body) => {

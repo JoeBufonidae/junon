@@ -1,5 +1,6 @@
 const ClientHelper = require("../util/client_helper")
 const Config = require('junon-common/config')
+const ModeratorGiveableBadges = require('junon-common/moderator_giveable_badges')
 
 // Homepage mod menu. For now: the three "protection" switches (ignore mutes / kicks / bans).
 // The server decides everything; this menu only shows what the server says and asks it to change one switch.
@@ -20,6 +21,7 @@ class ModMenu {
 
     this.menuEl.querySelector(".cancel_btn").addEventListener("click", this.close.bind(this))
     this.buildWorldSection()
+    this.buildBadgeSection()
   }
 
   open() {
@@ -167,6 +169,52 @@ class ModMenu {
     } finally {
       this.isBusy = false
     }
+  }
+
+  buildBadgeSection() {
+    const section = document.createElement("div")
+    section.style.marginTop = "20px"
+    section.innerHTML =
+      "<p>Badges: full username</p>" +
+      "<input type='text' class='mod_badge_user' style='width: 90%; color: black'>" +
+      "<div style='margin-top: 10px'>" +
+        "<select class='mod_badge_select' style='color: black'></select> " +
+        "<button class='mod_badge_give ui_btn'>Give</button> " +
+        "<button class='mod_badge_remove ui_btn'>Remove</button>" +
+      "</div>" +
+      "<p class='mod_badge_status'></p>"
+
+    const select = section.querySelector(".mod_badge_select")
+    ModeratorGiveableBadges.forEach((badge) => {
+      const option = document.createElement("option")
+      option.value = badge.id
+      option.textContent = badge.name
+      select.appendChild(option)
+    })
+
+    this.infoEl.parentNode.appendChild(section)
+
+    const run = async (route) => {
+      const status = section.querySelector(".mod_badge_status")
+      const username = section.querySelector(".mod_badge_user").value.trim()
+      if (!username) {
+        status.innerText = "Enter a username."
+        return
+      }
+
+      const idToken = await this.main.getFirebaseIdToken()
+      if (!idToken) {
+        status.innerText = "Please log in."
+        return
+      }
+
+      status.innerText = "Working..."
+      const data = await this.post(route, { idToken: idToken, username: username, badgeId: select.value })
+      status.innerText = data.error || data.success || "Something went wrong."
+    }
+
+    section.querySelector(".mod_badge_give").addEventListener("click", () => { run("give_badge") })
+    section.querySelector(".mod_badge_remove").addEventListener("click", () => { run("remove_badge") })
   }
 
   async refresh() {
