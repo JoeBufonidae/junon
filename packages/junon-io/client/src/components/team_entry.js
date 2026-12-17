@@ -33,9 +33,6 @@ class TeamEntry {
     this.el.innerHTML += "<img class='screenshot' src='" + this.getThumbnailPath() + "' />"
     this.el.innerHTML += "<div class='info_name'></div>"
     
-    if (team.online) {
-      this.el.innerHTML += "<div class='ban_world_btn'>Ban</div>"
-    }
 
     if (this.isMine) {
       this.el.innerHTML += "<img class='team_delete_btn' src='/assets/images/trash_icon.png' />"
