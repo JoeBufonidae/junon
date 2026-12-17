@@ -986,7 +986,7 @@ class MatchmakerServer {
             return
           }
 
-          let isMod = await this.isMod(body.idToken)
+          let isMod = await this.isMod(body.idToken, undefined, "globalBan")
           if (!isMod) {
             let data = { error: "Invalid credentails." }
             res.end(JSON.stringify(data))
@@ -1024,8 +1024,15 @@ class MatchmakerServer {
           let data = {
             ip: targetIp,
             username: username,
-            dayCount: body.dayCount,
+            dayCount: parseInt(body.dayCount, 10) > 0 ? Math.min(parseInt(body.dayCount, 10), 36500) : null,
             reason: body.reason
+          }
+
+          // owner and mod accounts, and the IPs they use, cannot be banned
+          let sameIp = await User.findAll({ where: { ip: targetIp }, attributes: ["uid"] })
+          if ((userToBan && Privileges.isPrivileged(userToBan.uid)) || sameIp.some((u) => Privileges.isPrivileged(u.uid))) {
+            res.end(JSON.stringify({ error: "That would ban an owner or mod." }))
+            return
           }
 
           let existingBan = await IpBan.findOne({
@@ -1040,7 +1047,7 @@ class MatchmakerServer {
 
           let ipBan = await IpBan.create(data)
           res.end(JSON.stringify({ success: body.username + " banned" }))
-          this.kickPlayerFromAllServers({ ip: targetIp, username: username })
+          this.kickPlayerFromAllServers(targetIp, username)
         } catch(e) {
           ExceptionReporter.captureException(e)
           let data = { error: "Ban error" }
