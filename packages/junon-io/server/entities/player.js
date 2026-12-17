@@ -2118,6 +2118,14 @@ class Player extends BaseEntity {
       typeof sourceStorage.getType === "function" &&
       sourceStorage.getType() === shipyardType
 
+    // no crafting at stations while wearing an oxygen suit
+    // stations tagged "isUsableInSuit" in constants.json are the exception
+    if (sourceStorage && this.isWearingOxygenArmor() &&
+        !(sourceStorage.getConstants && sourceStorage.getConstants().isUsableInSuit)) {
+      this.showError(this.getSuitRestrictionSettings().message)
+      return
+    }
+
     if (!isDeprecatedShipyard) {
       if (data.sourceStorageId && !sourceStorage) return
 

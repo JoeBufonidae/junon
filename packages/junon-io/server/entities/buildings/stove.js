@@ -50,6 +50,12 @@ class Stove extends BaseBuilding {
   }
 
   interact(user, options = {}) {
+    // no cooking while wearing an oxygen suit
+    if (user.isPlayer() && user.isWearingOxygenArmor() && !this.getConstants().isUsableInSuit) {
+      user.showError(user.getSuitRestrictionSettings().message)
+      return false
+    }
+
     if (!this.hasMetPowerRequirement()) return false
 
     let item = this.getDesiredFoodItem()

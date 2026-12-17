@@ -503,6 +503,17 @@ class Game {
       return
     }
 
+    // do not open crafting station menus while wearing an oxygen suit (the server checks too)
+    const stations = ["AmmoPrinter", "Brewery", "ChemistryStation", "Forge", "Furnace",
+                      "ShipyardConstructor", "Stove", "Workshop"]
+    const armor = this.player && this.player.getArmorEquipment()
+    if (armor && typeof armor.hasOxygen === "function" && armor.hasOxygen() && entity.isBuildingType() &&
+        stations.some((name) => entity.getType() === Protocol.definition().BuildingType[name]) &&
+        !entity.getConstants().isUsableInSuit) {
+      this.displayError("Take your suit off first")
+      return
+    }
+
     if (entity.hasMenu() && entity.canMenuBeOpened()) {
       entity.openMenu()
     }

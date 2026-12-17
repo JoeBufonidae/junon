@@ -6950,6 +6950,7 @@
       "description": "Generates Power using chemfuel"
     },
     "Furnace": {
+      "isUsableInSuit": true,
       "width": 32,
       "height": 64,
       "hasMenu": true,
