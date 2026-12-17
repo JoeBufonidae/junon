@@ -16,7 +16,7 @@ class SuitStation extends BaseBuilding {
     if (this.armor) this.armor.remove()
     if (armorType) {
       let suitType = armorType.split(":")[0]
-      let color = armorType.split(":")[1]
+      let color = armorType.split(":")[1] || undefined
 
       let data = { x: 0, y: 0, user: this }
       data.instance = {
@@ -25,6 +25,20 @@ class SuitStation extends BaseBuilding {
 
       this.armor = Equipments.forType(suitType).build(this.game, data)
     }
+
+    this.redrawOxygenBar()
+  }
+
+  redrawOxygenBar() {
+    if (!this.fillBarContainer) return
+
+    const percent = String(this.content || "").split(":")[2]
+    this.fillBarContainer.visible = percent !== undefined
+    this.fillBar.height = (Number(percent) || 0) / 100 * this.getFillBarMaxWidth()
+  }
+
+  getFillBarMaxWidth() {
+    return 36
   }
 
   getType() {
@@ -78,6 +92,11 @@ class SuitStation extends BaseBuilding {
     sprite.addChild(this.buttonSprite)
     sprite.addChild(this.armorEquipContainer)
     sprite.addChild(this.topCoverSprite)
+
+    // same bar as the oxygen generator, on the top piece
+    sprite.addChild(this.createFillBar())
+    this.fillBarContainer.position.x = this.topCoverSprite.position.x
+    this.fillBarContainer.visible = false
 
     return sprite
   }

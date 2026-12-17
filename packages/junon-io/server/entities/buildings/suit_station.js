@@ -123,6 +123,8 @@ class SuitStation extends BaseBuilding {
     let item = this.get(0)
     if (!this.isOxygenItem(item)) return
 
+    this.refreshOxygenBar()
+
     const equipment = item.instance
     const settings = this.getRefillSettings()
     const ratio = settings.ratio > 0 ? settings.ratio : 1
@@ -139,7 +141,16 @@ class SuitStation extends BaseBuilding {
     const gained = Math.min(wanted, Math.floor(taken / ratio))
     if (gained > 0) {
       equipment.increaseOxygen(gained)
+      this.refreshOxygenBar()
     }
+  }
+
+  // resend the content when the stored suit's level has changed
+  refreshOxygenBar() {
+    const content = this.getStorageContentType()
+    if (content === this.content) return
+    this.setBuildingContent(content)
+    this.onStateChanged("content")
   }
 
   // the oxygen networks of the pipes, tanks and generators touching this station
@@ -212,7 +223,11 @@ class SuitStation extends BaseBuilding {
     if (!item) return ""
 
     let suitColor = item.instance && item.instance.content 
-    if (suitColor) {
+    if (this.isOxygenItem(item)) {
+      const max = item.instance.getMaxOxygen()
+      const percent = Math.round(100 * (max - item.instance.getUnfilledOxygen()) / max)
+      return [item.type.toString(), suitColor || "", percent].join(":")
+    } else if (suitColor) {
       return [item.type.toString(),suitColor].join(":")
     } else {
       return item.type.toString()
