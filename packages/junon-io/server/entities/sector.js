@@ -425,6 +425,11 @@ initSettings(entities) {
   if (this.isHardcore()) {
     this.settings.isFovMode = true;
   }
+
+  // overrides older saved worlds that have this turned off
+  if (this.isSurvival() || this.isHardcore()) {
+    this.settings.isDropInventoryOnDeath = true;
+  }
 }
 
 
