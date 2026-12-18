@@ -2034,12 +2034,14 @@ class Player extends BaseEntity {
     return role
   }
 
-  // privileged accounts pass every role permission check without holding a role on the world.
-  // everything else (name, id, writes) goes straight through to the real role.
+  // privileged accounts get the same role permissions a world owner always has (the ones the server
+  // checks with an owner shortcut), without holding a role on the world. every other permission, and
+  // everything else (name, id, writes), goes straight through to the real role.
   getAllPermissionsRole(role) {
+    const OWNER_PERMISSIONS = ["Kick", "Ban", "UseCommands", "EditCommandBlocks", "ChangeRoles"]
     return new Proxy({}, {
       get(target, prop) {
-        if (prop === "isAllowedTo") return () => true
+        if (prop === "isAllowedTo") return (permission) => OWNER_PERMISSIONS.includes(permission) || role.isAllowedTo(permission)
         return Reflect.get(role, prop)
       },
       set(target, prop, value) {
