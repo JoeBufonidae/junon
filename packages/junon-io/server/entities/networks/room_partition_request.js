@@ -33,7 +33,7 @@ class RoomPartitionRequest {
   }
 
   isReady() {
-    let seconds = 1
+    let seconds = 0.1
     let ticksDelay = Constants.physicsTimeStep * seconds
 
     return this.getGame().timestamp - this.timestamp > ticksDelay

@@ -4265,11 +4265,25 @@ class Player extends BaseEntity {
   checkOxygenExposure() {
     if (!this.sector.settings["isOxygenEnabled"]) return
 
-    const isProtected = this.isOxygenProtected()
-    if (this.wasOxygenProtected && !isProtected) {
-      this.setOxygen(0)
+    if (this.isOxygenProtected()) {
+      this.unprotectedSince = null
+      this.wasOxygenProtected = true
+      return
     }
-    this.wasOxygenProtected = isProtected
+
+    if (!this.wasOxygenProtected) {
+      this.wasOxygenProtected = false
+      return
+    }
+
+    // short grace window so a brief vacuum pocket (e.g. while mining) does nothing
+    const graceSeconds = 0.2
+    if (this.unprotectedSince == null) this.unprotectedSince = this.game.timestamp
+    if (this.game.timestamp - this.unprotectedSince < Constants.physicsTimeStep * graceSeconds) return
+
+    this.setOxygen(0)
+    this.wasOxygenProtected = false
+    this.unprotectedSince = null
   }
 
   // Taking an oxygen suit off: nothing changes inside an airtight room, oxygen goes to 0 anywhere else
