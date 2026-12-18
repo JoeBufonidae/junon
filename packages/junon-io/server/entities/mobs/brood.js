@@ -16,6 +16,11 @@ class Brood extends LandMob {
     return true
   }
 
+  // broods stay when the sun comes up
+  shouldDespawnAtDawn() {
+    return false
+  }
+
   // ---- Tuning: eating blood ----
   getBloodFeedingSettings() {
     return {

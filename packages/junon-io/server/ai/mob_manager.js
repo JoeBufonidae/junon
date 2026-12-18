@@ -103,7 +103,8 @@ class MobManager {
   }
 
   linkMob(mob) {
-    if (mob.isNightMob() && !mob.hasOwner()) {
+    const despawnsAtDawn = typeof mob.shouldDespawnAtDawn !== "function" || mob.shouldDespawnAtDawn()
+    if (mob.isNightMob() && !mob.hasOwner() && despawnsAtDawn) {
       this.nightMobs[mob.getId()] = mob
     }
 
