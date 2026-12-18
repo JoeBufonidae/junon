@@ -204,7 +204,7 @@ class MobManager {
       let platform = corpse.getStandingPlatform()
       if (platform) {
         let land = platform.getLand()
-        if (land && land.isInitialized() && !this.hasReachedTeamSpawnLimit(team, mobTypeName)) {
+        if (land && land.isInitialized() && !this.hasReachedTeamSpawnLimit(team, mobTypeName) && !this.hasReachedBroodCap()) {
           let mob = this.sector.spawnMob({ x: platform.getX(), y: platform.getY(), type: mobTypeName })[0]
           if (mob) {
             mob.setAttraction(corpse)
@@ -214,6 +214,16 @@ class MobManager {
       }
     }
 
+  }
+
+  // most broods alive at once (they no longer despawn); how many spawn per night is still getMobSpawnLimitByTeam
+  getBroodCap() {
+    return 20
+  }
+
+  hasReachedBroodCap() {
+    const alive = Object.values(this.sector.mobs).filter((mob) => { return mob.getTypeName() === "Brood" }).length
+    return alive >= this.getBroodCap()
   }
 
   initSpawnCountByTeam(team, mobTypeName) {
