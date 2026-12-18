@@ -4486,6 +4486,7 @@
         "gold": 200
       },
       "stats": {
+        "usageCapacity": 1000,
         "range": 64,
         "oxygen": 300
       },
@@ -4508,6 +4509,7 @@
         "gold": 8000
       },
       "stats": {
+        "usageCapacity": 10000,
         "range": 64,
         "oxygen": 150,
         "defense": 4
@@ -4530,6 +4532,7 @@
         "gold": 50000
       },
       "stats": {
+        "usageCapacity": 10000,
         "range": 64,
         "oxygen": 100,
         "defense": 10
@@ -4550,6 +4553,7 @@
       "isLightPersistent": true,
       "brightness": 0.8,
       "stats": {
+        "usageCapacity": 500,
         "range": 64
       },
       "requirements": {
@@ -4565,6 +4569,7 @@
       "isLightPersistent": true,
       "brightness": 0.8,
       "stats": {
+        "usageCapacity": 500,
         "range": 64
       },
       "requirements": {
@@ -4595,6 +4600,7 @@
       "isLightPersistent": true,
       "brightness": 0.8,
       "stats": {
+        "usageCapacity": 1000,
         "range": 64
       },
       "requirements": {
@@ -4614,6 +4620,7 @@
         "gold": 25000
       },
       "stats": {
+        "usageCapacity": 5000,
         "range": 64,
         "oxygen": 150
       },

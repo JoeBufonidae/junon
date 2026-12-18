@@ -2428,6 +2428,14 @@ class Game {
       return
     }
 
+    // updates for worn equipment (e.g. armor durability) belong in the equipment slot, not the inventory slot with the same index
+    const wornEquipment = this.player.equipments && this.player.equipments[data.inventory.index]
+    if (wornEquipment && data.inventory.id && wornEquipment.id === data.inventory.id) {
+      const equipmentSlot = document.querySelector(".equipment_slot[data-index='" + data.inventory.index + "']")
+      if (equipmentSlot) this.renderInventorySlot(equipmentSlot, data.inventory)
+      return
+    }
+
     this.inventoryMenu.render(data)
 
     this.openMenus.forEach((menu) => {

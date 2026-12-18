@@ -7,14 +7,25 @@ class ArmorEquipment extends BaseEquipment {
   }
 
   reduceDamage(amount, sourceEntity) {
+    // elemental damage ignores defense and wears the armor down in full
     if (sourceEntity && sourceEntity.hasCategory("elemental")) {
+      this.wearDown(amount)
       return amount
     }
 
     let newAmount = amount - this.getDefense()
     if (newAmount < 0) newAmount = 0
 
+    this.wearDown(newAmount)
+
     return newAmount
+  }
+
+  // armor loses durability equal to the damage it lets through (see usageCapacity in constants.json)
+  wearDown(amount) {
+    if (!(amount > 0)) return
+    if (!this.isBreakable()) return
+    this.setUsage(this.usage - amount)
   }
 
   getDefense() {
