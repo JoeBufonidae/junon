@@ -2251,7 +2251,7 @@ class Main {
     document.body.classList.toggle("moderator", this.hasPower("banWorld"))
     document.querySelector(".open_ban_list_btn").style.display = this.hasPower("viewBanList") ? 'block' : 'none'
     document.querySelector(".open_event_badges_btn").style.display = this.hasPower("giveBadge") ? 'block' : 'none'
-    let hasIgnorePower = this.hasPower("ignoreMutes") || this.hasPower("ignoreKicks") || this.hasPower("ignoreBans")
+    let hasIgnorePower = this.isModerator()
     document.querySelector(".open_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
     document.querySelector(".main_menu .ingame_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
   }
