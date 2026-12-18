@@ -362,6 +362,7 @@ class MobManager {
 
   despawnMob(mob) {
     if (mob.isRaidMember()) return
+    if (typeof mob.shouldDespawnWhenInactive === "function" && !mob.shouldDespawnWhenInactive()) return
       
     let players = this.findPlayersInArea(mob.getDespawnBoundingBox())
     if (players.length === 0) {

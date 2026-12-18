@@ -21,11 +21,23 @@ class Brood extends LandMob {
     return false
   }
 
+  // broods also stay when no player is nearby
+  shouldDespawnWhenInactive() {
+    return false
+  }
+
+  // tell clients the new level so the sprite tint updates
+  setLevel(level) {
+    super.setLevel(level)
+    if (this.sector && typeof this.onStateChanged === "function") this.onStateChanged("level")
+  }
+
   // ---- Tuning: eating blood ----
   getBloodFeedingSettings() {
     return {
       scanSeconds: 2,                // how often a brood looks for blood
-      eatCooldownSeconds: 10,        // minimum time between meals
+      eatCooldownMinSeconds: 5,      // shortest wait between meals
+      eatCooldownMaxSeconds: 15,     // longest wait between meals (a random time in between is picked each meal)
       baseRadiusTiles: 3,            // how far it smells blood level 0
       radiusTilesPerBloodLevel: 3,   // extra tiles of smell per blood level on the tile (1 to 4)
       eatDistanceTiles: 1,           // how close it must be to eat
@@ -75,7 +87,9 @@ class Brood extends LandMob {
     }
 
     if (now < (this.nextEatAt || 0)) return
-    this.nextEatAt = now + Math.round(Constants.physicsTimeStep * settings.eatCooldownSeconds)
+    const cooldownSeconds = settings.eatCooldownMinSeconds +
+      Math.random() * (settings.eatCooldownMaxSeconds - settings.eatCooldownMinSeconds)
+    this.nextEatAt = now + Math.round(Constants.physicsTimeStep * cooldownSeconds)
 
     tile.setEffectLevel("blood", tile.getEffectLevel("blood") - 1)
     this.setLevel(this.getLevel() + 1) // also refills health

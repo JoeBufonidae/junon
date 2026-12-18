@@ -16,6 +16,21 @@ class Brood extends LandMob {
     this.dizzySprite.height = 10
   }
 
+  // darker red with every level
+  setLevel(level) {
+    super.setLevel(level)
+    this.updateLevelTint()
+  }
+
+  updateLevelTint() {
+    const sprite = this.getTintableSprite && this.getTintableSprite()
+    if (!sprite) return
+    const level = this.level || 0
+    const red = Math.round(255 * Math.max(0.45, 1 - level * 0.04))
+    const other = Math.round(255 * Math.max(0.1, 1 - level * 0.12))
+    sprite.tint = (red << 16) | (other << 8) | other
+  }
+
   getSpritePath() {
     return "brood.png"
   }
