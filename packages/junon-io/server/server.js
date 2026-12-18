@@ -784,9 +784,9 @@ class Server {
 
     this.forEachGame((game) => {
       game.forEachPlayer((player) => {
-        if (player.getRemoteAddress() === ipAddress ||
-            player.getUid() === uid ||
-            player.getName() === username) {
+        if ((ipAddress && player.getRemoteAddress() === ipAddress) ||
+            (uid && player.getUid() === uid) ||
+            (username && player.getName() === username)) {
           players.push(player)
         }
       })
