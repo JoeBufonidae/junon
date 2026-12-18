@@ -2029,7 +2029,27 @@ class Player extends BaseEntity {
 
   getRole() {
     if (!this.getTeam()) return null
-    return this.getTeam().getRole(this.roleType) || NULL_ROLE
+    let role = this.getTeam().getRole(this.roleType) || NULL_ROLE
+    if (this.isGameDev()) return this.getAllPermissionsRole(role)
+    return role
+  }
+
+  // privileged accounts pass every role permission check without holding a role on the world.
+  // everything else (name, id, writes) goes straight through to the real role.
+  getAllPermissionsRole(role) {
+    return new Proxy({}, {
+      get(target, prop) {
+        if (prop === "isAllowedTo") return () => true
+        return Reflect.get(role, prop)
+      },
+      set(target, prop, value) {
+        role[prop] = value
+        return true
+      },
+      has(target, prop) {
+        return prop in role
+      }
+    })
   }
 
   getRoleForType(roleType) {
