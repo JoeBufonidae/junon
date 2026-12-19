@@ -979,7 +979,7 @@
         "rotation": 0
       },
       "stats": {
-        "speed": 2,
+        "speed": 5,
         "reload": 1000,
         "health": 10,
         "damage": 2,

@@ -32,6 +32,26 @@ class Brood extends LandMob {
     if (this.sector && typeof this.onStateChanged === "function") this.onStateChanged("level")
   }
 
+  // ---- Tuning: speed in oxygen ----
+  getOxygenSpeedSettings() {
+    return {
+      oxygenatedSpeed: 10 // speed while standing in an oxygenated room (base speed is in constants.json)
+    }
+  }
+
+  getSpeed() {
+    const speed = super.getSpeed()
+
+    // custom stats set by the world owner stay exactly as set
+    if (this.sector && (this.sector.entityCustomStats[this.id] || this.sector.mobCustomStats[this.type])) return speed
+
+    const platform = this.getStandingPlatform()
+    const isInOxygen = !!(platform && platform.room && platform.room.isOxygenated)
+    if (!isInOxygen) return speed
+
+    return this.getOxygenSpeedSettings().oxygenatedSpeed * Constants.globalSpeedMultiplier
+  }
+
   // ---- Tuning: eating blood ----
   getBloodFeedingSettings() {
     return {
