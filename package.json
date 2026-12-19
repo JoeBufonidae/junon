@@ -15,7 +15,13 @@
     "packages/*"
   ],
   "nodemonConfig": {
-    "ext": "js, json, proto"
+    "ext": "js, json, proto",
+    "ignore": [
+      ".firebase-data",
+      ".firebase-data/**",
+      ".firebase-rescue-*",
+      ".firebase-rescue-*/**"
+    ]
   },
   "dependencies": {
     "perlin-noise": "^0.0.1",
