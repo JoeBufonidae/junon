@@ -52,6 +52,22 @@ class Brood extends LandMob {
     return this.getOxygenSpeedSettings().oxygenatedSpeed * Constants.globalSpeedMultiplier
   }
 
+  // ---- Tuning: miasma ----
+  getMiasmaSettings() {
+    return {
+      healPerTick: 1 // health gained each time miasma would have hurt (it ticks every second, and again every 5 seconds)
+    }
+  }
+
+  // miasma heals a brood instead of hurting it
+  getMiasmaDamage() {
+    const max = this.getMaxHealth()
+    if (this.health < max) {
+      this.setHealth(Math.min(max, this.health + this.getMiasmaSettings().healPerTick))
+    }
+    return 0
+  }
+
   // ---- Tuning: eating blood ----
   getBloodFeedingSettings() {
     return {
