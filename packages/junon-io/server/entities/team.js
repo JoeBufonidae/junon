@@ -7,6 +7,20 @@ const EventBus = require('eventbusjs')
 const SectorModel = require("junon-common/db/sector")
 const BannedWorld = require("junon-common/db/banned_world")
 const BannedWorldService = require("junon-common/banned_world_service")
+
+// two ban requests for the same person in the same world must take turns, otherwise both can pass the
+// "already banned?" check before either one saves, and the ban list gets two rows
+const banQueue = new Map()
+async function withBanLock(key, task) {
+  const previous = banQueue.get(key) || Promise.resolve()
+  const run = previous.catch(() => {}).then(task)
+  banQueue.set(key, run)
+  try {
+    return await run
+  } finally {
+    if (banQueue.get(key) === run) banQueue.delete(key)
+  }
+}
 const SectorBanModel = require("junon-common/db/sector_ban")
 const Role = require("./role")
 
@@ -895,16 +909,20 @@ class Team extends BaseTransientEntity {
     if (details.dayCount) attrs.dayCount = details.dayCount
     if (details.bannedBy) attrs.bannedBy = details.bannedBy
 
-    // already banned from this world? then don't add a second row
-    let existing = await SectorBanModel.findOne({ where: this.getSectorBanMatch(attrs) })
-    if (existing && this.isBanExpired(existing)) {
-      // the old ban ran out: clear it so the new ban starts fresh
-      await SectorBanModel.destroy({ where: this.getSectorBanMatch(attrs) })
-      existing = null
-    }
-    if (!existing) {
-      await SectorBanModel.createOne(attrs)
-    }
+    // already banned from this world? then don't add a second row.
+    // taking turns per person and world, so two requests at once cannot both add a row
+    const lockKey = JSON.stringify(this.getSectorBanMatch(attrs))
+    await withBanLock(lockKey, async () => {
+      let existing = await SectorBanModel.findOne({ where: this.getSectorBanMatch(attrs) })
+      if (existing && this.isBanExpired(existing)) {
+        // the old ban ran out: clear it so the new ban starts fresh
+        await SectorBanModel.destroy({ where: this.getSectorBanMatch(attrs) })
+        existing = null
+      }
+      if (!existing) {
+        await SectorBanModel.createOne(attrs)
+      }
+    })
 
     try {
       await this.sector.fetchSectorBans()

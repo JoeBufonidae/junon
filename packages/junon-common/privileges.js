@@ -37,15 +37,18 @@ function hasPower(uid, power) {
   return getPowers(uid).indexOf(power) !== -1
 }
 
-// The switches the servers are using right now: { uid: { power: false } }. Empty = everything ON.
-// Only OFF switches are kept, and only for known accounts and powers.
+// The three "ignore" powers can be switched. They are OFF until the account turns them ON.
+const SWITCHABLE = Object.freeze(["ignoreMutes", "ignoreKicks", "ignoreBans"])
+
+// The switches the servers are using right now: { uid: { power: true } }. Empty = everything OFF.
+// Only ON switches are kept, and only for known accounts and powers.
 let loadedSwitches = {}
 
 function setSwitch(uid, power, enabled) {
   if (!hasPower(uid, power)) return false
-  if (enabled === false) {
+  if (enabled === true) {
     if (!loadedSwitches[uid]) loadedSwitches[uid] = {}
-    loadedSwitches[uid][power] = false
+    loadedSwitches[uid][power] = true
   } else if (loadedSwitches[uid]) {
     delete loadedSwitches[uid][power]
     if (Object.keys(loadedSwitches[uid]).length === 0) delete loadedSwitches[uid]
@@ -58,7 +61,8 @@ function loadSwitches(rows) {
   loadedSwitches = {}
   if (!Array.isArray(rows)) return
   for (const row of rows) {
-    if (row) setSwitch(row.uid, row.power, row.enabled)
+    // the database gives 1 / 0 (not true / false), so compare as a number
+    if (row) setSwitch(row.uid, row.power, Number(row.enabled) === 1)
   }
 }
 
@@ -68,14 +72,15 @@ function getSwitches() {
   return copy
 }
 
-// Is this power switched ON for this account? Everything is ON by default.
-// "switches" is optional and looks like { uid: { power: false } } (the on/off toggles come in step 5d).
+// Is this power switched ON for this account? The three ignore powers are OFF until the account turns them ON.
+// The other powers are always on for an account that has them.
+// "switches" is optional and looks like { uid: { power: true } }.
 function isPowerActive(uid, power, switches) {
   if (!hasPower(uid, power)) return false
+  if (SWITCHABLE.indexOf(power) === -1) return true
   if (switches === undefined) switches = loadedSwitches
   const own = switches && Object.prototype.hasOwnProperty.call(switches, uid) ? switches[uid] : null
-  if (own && own[power] === false) return false
-  return true
+  return !!own && own[power] === true
 }
 
 module.exports = { POWERS, getPowers, isPrivileged, hasPower, isPowerActive, setSwitch, loadSwitches, getSwitches }

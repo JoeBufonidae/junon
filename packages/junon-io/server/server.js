@@ -941,6 +941,19 @@ class Server {
   async onCloseLockedWorld(data) {
     let game = this.games[data.sectorUid]
     if (!game) return
+
+    // tell everyone inside why they are being sent home, before the world closes
+    try {
+      let who = data.lockedBy || "a moderator"
+      let why = data.reason || "no reason given"
+      let message = "This world was locked by " + who + ". Reason: " + why
+      game.forEachPlayer((player) => {
+        game.getSocketUtil().emit(player.getSocket(), "PlayerKick", { message: message })
+      })
+    } catch(e) {
+      LOG.error("could not tell players about the locked world " + data.sectorUid + ": " + e.message)
+    }
+
     try {
       await game.prepareRemove()
     } catch(e) {

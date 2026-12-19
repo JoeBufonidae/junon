@@ -803,6 +803,49 @@ class MatchmakerServer {
       })
     })
     
+    app.options('/locked_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // every locked world, newest first, for the Mod menu list
+    app.post('/locked_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let locks = await BannedWorld.findAll({ order: [["createdAt", "DESC"]], limit: 200 })
+          let results = []
+          for (let lock of locks) {
+            let sector = await SectorModel.findOne({ where: { uid: lock.sectorUid }, attributes: ["uid", "name", "creatorUid"] })
+            let owner = sector && sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid }, attributes: ["username"] }) : null
+            let lockedBy = lock.bannedBy ? await User.findOne({ where: { uid: lock.bannedBy }, attributes: ["username"] }) : null
+            results.push({
+              uid: lock.sectorUid,
+              name: sector ? (sector.name || "Unnamed world") : "(deleted world)",
+              owner: owner ? owner.username : "guest",
+              lockedBy: lockedBy ? lockedBy.username : "unknown",
+              reason: lock.reason || "",
+              createdAt: lock.createdAt
+            })
+          }
+
+          res.end(JSON.stringify({ success: true, worlds: results }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error listing locked worlds: " + e.message }))
+        }
+      })
+    })
+
     app.options('/find_worlds', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
@@ -883,8 +926,11 @@ class MatchmakerServer {
 
           let result = await BannedWorldService.lockWorld({ BannedWorld: BannedWorld, Sector: SectorModel }, { sectorUid: sectorUid, reason: body.reason, bannedBy: uid })
           if (result.success) {
+            let lockedByUser = await User.findOne({ where: { uid: uid }, attributes: ["username"] })
+            let lockRow = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sectorUid)
+            let closeData = { sectorUid: sectorUid, lockedBy: lockedByUser ? lockedByUser.username : null, reason: lockRow ? lockRow.reason : null }
             for (let host in this.gameServerSockets) {
-              this.socketUtil.emit(this.gameServerSockets[host], "CloseLockedWorld", { sectorUid: sectorUid })
+              this.socketUtil.emit(this.gameServerSockets[host], "CloseLockedWorld", closeData)
             }
             LOG.info(uid + " [locked world] " + sectorUid)
           }

@@ -23,7 +23,7 @@ function listOwn(uid) {
 }
 
 // Saves to the database FIRST; the in-memory copy only changes if the save worked.
-// ON = the row is deleted (a missing row means ON). OFF = a row is saved.
+// ON = a row is saved. OFF = the row is deleted (a missing row means OFF, which is the default).
 async function changeOwn(uid, power, enabled, model, log) {
   if (!Privileges.isPrivileged(uid)) return { error: "Invalid credentials." }
   if (TOGGLEABLE_POWERS.indexOf(power) === -1 || !Privileges.hasPower(uid, power)) {
@@ -34,9 +34,9 @@ async function changeOwn(uid, power, enabled, model, log) {
   try {
     const Model = getModel(model)
     if (enabled) {
-      await Model.destroy({ where: { uid: uid, power: power } })
+      await Model.upsert({ uid: uid, power: power, enabled: true })
     } else {
-      await Model.upsert({ uid: uid, power: power, enabled: false })
+      await Model.destroy({ where: { uid: uid, power: power } })
     }
   } catch (e) {
     if (log) log("[privilege switches] could not save " + power + ": " + (e && e.message))

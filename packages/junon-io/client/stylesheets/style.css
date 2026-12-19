@@ -9768,3 +9768,12 @@ body.imposter_mode .minigame_poster {
 #mod_menu_container .mod_find_results { max-height: 160px; overflow-y: auto; }
 #mod_menu_container .mod_find_results .ui_btn { font-size: 14px; }
 #mod_menu_container .mod_world_status, #mod_menu_container .mod_badge_status, #mod_menu_container #mod_menu_info { min-height: 18px; margin: 6px 0 0; font-size: 14px; color: #bbb; }
+
+/* ---- mod menu: locked worlds list ---- */
+#mod_menu_container .mod_locked_list { max-height: 220px; overflow-y: auto; }
+#mod_menu_container .mod_locked_row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+#mod_menu_container .mod_locked_info { flex: 1; min-width: 0; word-break: break-word; }
+#mod_menu_container .mod_locked_name { color: #ddd; font-size: 15px; }
+#mod_menu_container .mod_locked_meta { color: #999; font-size: 13px; }
+#mod_menu_container .mod_locked_row .ui_btn { margin: 0; white-space: nowrap; }
+#mod_menu_container .mod_locked_status { min-height: 18px; margin: 6px 0 0; font-size: 14px; color: #bbb; }

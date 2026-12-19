@@ -5876,7 +5876,8 @@ class Player extends BaseEntity {
       })
     } else {
       if (!message) return
-      if (this.isMuted) {
+      // a muted account whose "ignore mutes" protection is ON can still talk
+      if (this.isMuted && !Privileges.isPowerActive(this.uid, "ignoreMutes")) {
         this.showChatError("You are muted")
         return
       }

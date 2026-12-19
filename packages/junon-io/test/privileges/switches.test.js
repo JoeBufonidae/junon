@@ -9,24 +9,25 @@ afterEach(() => {
 })
 
 describe("switch store", () => {
-  test("with nothing loaded every power is ON", () => {
+  test("with nothing loaded the three ignore powers are OFF and the other powers are ON", () => {
     for (const power of Privileges.POWERS) {
-      expect(Privileges.isPowerActive(OWNER_UID, power)).toBe(true)
+      const isIgnorePower = ["ignoreMutes", "ignoreKicks", "ignoreBans"].indexOf(power) !== -1
+      expect(Privileges.isPowerActive(OWNER_UID, power)).toBe(!isIgnorePower)
     }
     expect(Privileges.getSwitches()).toEqual({})
   })
 
-  test("turning one switch OFF affects only that power for that account", () => {
-    expect(Privileges.setSwitch(OWNER_UID, "ignoreBans", false)).toBe(true)
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(false)
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreKicks")).toBe(true)
-    expect(Privileges.isPowerActive(DEV_UID, "ignoreBans")).toBe(true)
+  test("turning one switch ON affects only that power for that account", () => {
+    expect(Privileges.setSwitch(OWNER_UID, "ignoreBans", true)).toBe(true)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(true)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreKicks")).toBe(false)
+    expect(Privileges.isPowerActive(DEV_UID, "ignoreBans")).toBe(false)
   })
 
-  test("turning a switch back ON clears it", () => {
-    Privileges.setSwitch(OWNER_UID, "ignoreMutes", false)
+  test("turning a switch back OFF clears it", () => {
     Privileges.setSwitch(OWNER_UID, "ignoreMutes", true)
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreMutes")).toBe(true)
+    Privileges.setSwitch(OWNER_UID, "ignoreMutes", false)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreMutes")).toBe(false)
     expect(Privileges.getSwitches()).toEqual({})
   })
 
@@ -39,38 +40,39 @@ describe("switch store", () => {
     expect(({}).ignoreBans).toBeUndefined()
   })
 
-  test("loadSwitches replaces everything and keeps only valid OFF rows", () => {
-    Privileges.setSwitch(DEV_UID, "ignoreKicks", false)
+  test("loadSwitches replaces everything, keeps only valid ON rows, and understands the 1 / 0 the database gives", () => {
+    Privileges.setSwitch(DEV_UID, "ignoreKicks", true)
     Privileges.loadSwitches([
-      { uid: OWNER_UID, power: "ignoreBans", enabled: false },
-      { uid: OWNER_UID, power: "ignoreMutes", enabled: true },
-      { uid: "someone", power: "ignoreBans", enabled: false },
-      { uid: OWNER_UID, power: "nope", enabled: false },
+      { uid: OWNER_UID, power: "ignoreBans", enabled: true },
+      { uid: OWNER_UID, power: "ignoreKicks", enabled: 1 },
+      { uid: OWNER_UID, power: "ignoreMutes", enabled: 0 },
+      { uid: "someone", power: "ignoreBans", enabled: true },
+      { uid: OWNER_UID, power: "nope", enabled: true },
       null,
       undefined
     ])
-    expect(Privileges.getSwitches()).toEqual({ [OWNER_UID]: { ignoreBans: false } })
-    expect(Privileges.isPowerActive(DEV_UID, "ignoreKicks")).toBe(true)
+    expect(Privileges.getSwitches()).toEqual({ [OWNER_UID]: { ignoreBans: true, ignoreKicks: true } })
+    expect(Privileges.isPowerActive(DEV_UID, "ignoreKicks")).toBe(false)
   })
 
   test("loadSwitches with something that is not a list clears everything", () => {
-    Privileges.setSwitch(OWNER_UID, "ignoreBans", false)
+    Privileges.setSwitch(OWNER_UID, "ignoreBans", true)
     Privileges.loadSwitches(undefined)
     expect(Privileges.getSwitches()).toEqual({})
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(true)
-  })
-
-  test("getSwitches returns a copy", () => {
-    Privileges.setSwitch(OWNER_UID, "ignoreBans", false)
-    const copy = Privileges.getSwitches()
-    copy[OWNER_UID].ignoreBans = true
-    delete copy[OWNER_UID]
     expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(false)
   })
 
+  test("getSwitches returns a copy", () => {
+    Privileges.setSwitch(OWNER_UID, "ignoreBans", true)
+    const copy = Privileges.getSwitches()
+    copy[OWNER_UID].ignoreBans = false
+    delete copy[OWNER_UID]
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(true)
+  })
+
   test("switches passed in explicitly are used instead of the loaded ones", () => {
-    Privileges.setSwitch(OWNER_UID, "ignoreBans", false)
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans", {})).toBe(true)
+    Privileges.setSwitch(OWNER_UID, "ignoreBans", true)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans", {})).toBe(false)
   })
 })
 

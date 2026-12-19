@@ -22,10 +22,22 @@ function makeTeam() {
   return team
 }
 
+// the three ignore powers are OFF until the account turns them ON
+function turnOnProtection() {
+  for (const uid of [OWNER_UID, DEV_UID]) {
+    for (const power of ["ignoreMutes", "ignoreKicks", "ignoreBans"]) Privileges.setSwitch(uid, power, true)
+  }
+}
+
+afterEach(() => {
+  Privileges.loadSwitches([])
+})
+
 describe("isPowerActive", () => {
-  test("privileged accounts have every power ON by default", () => {
+  test("privileged accounts have the three ignore powers OFF by default and every other power ON", () => {
     for (const power of Privileges.POWERS) {
-      expect(Privileges.isPowerActive(OWNER_UID, power)).toBe(true)
+      const isIgnorePower = ["ignoreMutes", "ignoreKicks", "ignoreBans"].indexOf(power) !== -1
+      expect(Privileges.isPowerActive(OWNER_UID, power)).toBe(!isIgnorePower)
     }
   })
 
@@ -36,12 +48,12 @@ describe("isPowerActive", () => {
     expect(Privileges.isPowerActive(OWNER_UID, "nope")).toBe(false)
   })
 
-  test("a switch set to false turns that one power off, others stay on", () => {
+  test("a switch set to true turns that one power on, others stay off", () => {
     const switches = {}
-    switches[OWNER_UID] = { ignoreBans: false }
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans", switches)).toBe(false)
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreKicks", switches)).toBe(true)
-    expect(Privileges.isPowerActive(DEV_UID, "ignoreBans", switches)).toBe(true)
+    switches[OWNER_UID] = { ignoreBans: true }
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans", switches)).toBe(true)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreKicks", switches)).toBe(false)
+    expect(Privileges.isPowerActive(DEV_UID, "ignoreBans", switches)).toBe(false)
   })
 
   test("a switch can never give a power the account does not have", () => {
@@ -51,6 +63,8 @@ describe("isPowerActive", () => {
 })
 
 describe("kicks", () => {
+  beforeEach(turnOnProtection)
+
   test("a privileged account cannot be kicked, even by the world owner", () => {
     const team = makeTeam()
     const owner = makeUser({ isSectorOwner: () => true })
@@ -66,6 +80,8 @@ describe("kicks", () => {
 })
 
 describe("bans", () => {
+  beforeEach(turnOnProtection)
+
   test("a privileged account cannot be banned, even by the world owner", () => {
     const team = makeTeam()
     const owner = makeUser({ isSectorOwner: () => true })
@@ -92,5 +108,15 @@ describe("bans", () => {
 
     expect(team.isBanned("1.1.1.1", OWNER_UID)).toBe(false)
     expect(team.isBanned("1.1.1.1", "user-2")).toBe(true)
+  })
+})
+
+describe("with protection OFF (the default)", () => {
+  test("a privileged account can be kicked and banned by the world owner", () => {
+    const team = makeTeam()
+    const owner = makeUser({ isSectorOwner: () => true })
+    expect(team.canKick(owner, makeUser({ uid: OWNER_UID }))).toBe(true)
+    expect(team.canBan(owner, makeUser({ uid: OWNER_UID }))).toBe(true)
+    expect(team.canBanOffline(owner, { uid: DEV_UID })).toBe(true)
   })
 })

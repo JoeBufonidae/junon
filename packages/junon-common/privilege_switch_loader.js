@@ -1,6 +1,6 @@
 // Loads the privilege switches (ignore mutes / kicks / bans) from the database into the shared switch store.
 // Used by BOTH the game server and the matchmaker. A database problem (for example the table not existing yet)
-// never throws: the switches that were already loaded stay as they are, and at the start that means everything is ON.
+// never throws: the switches that were already loaded stay as they are, and at the start that means everything is OFF.
 
 const Privileges = require("./privileges")
 

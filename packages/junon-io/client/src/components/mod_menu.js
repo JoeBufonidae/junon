@@ -23,12 +23,14 @@ class ModMenu {
     this.menuEl.querySelector(".cancel_btn").addEventListener("click", this.close.bind(this))
     this.buildWorldSection()
     this.buildBadgeSection()
+    this.buildLockedSection()
   }
 
   open() {
     document.body.appendChild(this.menuEl)
     this.menuEl.style.display = "block"
     this.refresh()
+    this.loadLockedWorlds()
   }
 
   close() {
@@ -88,6 +90,13 @@ class ModMenu {
     this.worldEl = section
 
     section.querySelector(".mod_find_btn").addEventListener("click", () => { this.findWorlds() })
+    section.querySelector(".mod_find_input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault()
+        e.stopPropagation()
+        this.findWorlds()
+      }
+    })
     section.querySelector(".mod_lock_btn").addEventListener("click", () => { this.worldAction("lock_world") })
     section.querySelector(".mod_unlock_btn").addEventListener("click", () => { this.worldAction("unlock_world") })
     section.querySelector(".mod_ban_world_btn").addEventListener("click", () => { this.worldAction("ban_world") })
@@ -172,6 +181,7 @@ class ModMenu {
       }
 
       status.innerText = typeof data.success === "string" ? data.success : (route === "lock_world" ? "World locked." : "World unlocked.")
+      this.loadLockedWorlds()
     } finally {
       this.isBusy = false
     }
@@ -223,6 +233,94 @@ class ModMenu {
 
     section.querySelector(".mod_badge_give").addEventListener("click", () => { run("give_badge") })
     section.querySelector(".mod_badge_remove").addEventListener("click", () => { run("remove_badge") })
+  }
+
+  buildLockedSection() {
+    const section = document.createElement("div")
+    section.className = "mod_section"
+    section.innerHTML =
+      "<div class='mod_section_title'>Locked worlds</div>" +
+      "<div class='mod_row'>" +
+        "<button class='mod_locked_refresh ui_btn'>Refresh</button>" +
+      "</div>" +
+      "<div class='mod_locked_list'></div>" +
+      "<p class='mod_locked_status'></p>"
+
+    this.bodyEl.appendChild(section)
+    this.lockedEl = section
+    section.querySelector(".mod_locked_refresh").addEventListener("click", () => { this.loadLockedWorlds() })
+  }
+
+  async loadLockedWorlds() {
+    const list = this.lockedEl.querySelector(".mod_locked_list")
+    const idToken = await this.main.getFirebaseIdToken()
+    if (!idToken) {
+      list.textContent = "Please log in."
+      return
+    }
+
+    const data = await this.post("locked_worlds", { idToken: idToken })
+    if (data.error || !data.worlds) {
+      list.textContent = data.error || "Something went wrong."
+      return
+    }
+
+    list.textContent = data.worlds.length ? "" : "No locked worlds."
+    data.worlds.forEach((world) => {
+      const row = document.createElement("div")
+      row.className = "mod_locked_row"
+
+      const info = document.createElement("div")
+      info.className = "mod_locked_info"
+
+      const title = document.createElement("div")
+      title.className = "mod_locked_name"
+      title.textContent = world.name + " (" + world.uid + ")"
+
+      const meta = document.createElement("div")
+      meta.className = "mod_locked_meta"
+      const date = world.createdAt ? new Date(world.createdAt).toLocaleDateString() : ""
+      meta.textContent = "Owner: " + world.owner + " | Locked by: " + world.lockedBy + " | " + date + " | Reason: " + world.reason
+
+      info.appendChild(title)
+      info.appendChild(meta)
+
+      const unlock = document.createElement("button")
+      unlock.className = "ui_btn"
+      unlock.textContent = "Unlock"
+      unlock.addEventListener("click", () => { this.unlockFromList(world) })
+
+      row.appendChild(info)
+      row.appendChild(unlock)
+      list.appendChild(row)
+    })
+  }
+
+  async unlockFromList(world) {
+    if (this.isBusy) return
+    const status = this.lockedEl.querySelector(".mod_locked_status")
+
+    this.isBusy = true
+    try {
+      const idToken = await this.main.getFirebaseIdToken()
+      if (!idToken) {
+        status.innerText = "Please log in."
+        return
+      }
+
+      status.innerText = "Working..."
+      const data = await this.post("unlock_world", { idToken: idToken, sectorUid: world.uid })
+      if (data.error || !data.success) {
+        status.innerText = data.error || "Something went wrong."
+        return
+      }
+
+      status.innerText = "Unlocked " + world.name + "."
+    } finally {
+      this.isBusy = false
+    }
+
+    this.loadLockedWorlds()
   }
 
   async refresh() {

@@ -1,7 +1,7 @@
 const sequelize = require("./sequelize")
 const Sequelize = require("sequelize")
 
-// One row per privileged account and power. A missing row means the power is ON.
+// One row per privileged account and power. A missing row means the power is OFF; a row with enabled true means ON.
 class PrivilegeSwitch extends Sequelize.Model {
 }
 

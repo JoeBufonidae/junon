@@ -16,14 +16,14 @@ afterEach(() => {
 })
 
 describe("listOwn", () => {
-  test("a privileged account sees its three ignore switches, all ON by default", () => {
-    expect(Service.listOwn(OWNER_UID)).toEqual({ ignoreMutes: true, ignoreKicks: true, ignoreBans: true })
+  test("a privileged account sees its three ignore switches, all OFF by default", () => {
+    expect(Service.listOwn(OWNER_UID)).toEqual({ ignoreMutes: false, ignoreKicks: false, ignoreBans: false })
   })
 
-  test("it shows a switch that is OFF", () => {
-    Privileges.setSwitch(OWNER_UID, "ignoreKicks", false)
-    expect(Service.listOwn(OWNER_UID)).toEqual({ ignoreMutes: true, ignoreKicks: false, ignoreBans: true })
-    expect(Service.listOwn(DEV_UID).ignoreKicks).toBe(true)
+  test("it shows a switch that is ON", () => {
+    Privileges.setSwitch(OWNER_UID, "ignoreKicks", true)
+    expect(Service.listOwn(OWNER_UID)).toEqual({ ignoreMutes: false, ignoreKicks: true, ignoreBans: false })
+    expect(Service.listOwn(DEV_UID).ignoreKicks).toBe(false)
   })
 
   test("accounts that are not privileged, and odd inputs, get nothing", () => {
@@ -34,21 +34,21 @@ describe("listOwn", () => {
 })
 
 describe("changeOwn", () => {
-  test("turning a switch OFF saves a row, then changes the memory", async () => {
+  test("turning a switch ON saves a row, then changes the memory", async () => {
     const model = fakeModel()
-    const result = await Service.changeOwn(OWNER_UID, "ignoreBans", false, model)
-    expect(result).toEqual({ success: { power: "ignoreBans", enabled: false } })
-    expect(model.upsert).toHaveBeenCalledWith({ uid: OWNER_UID, power: "ignoreBans", enabled: false })
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(false)
+    const result = await Service.changeOwn(OWNER_UID, "ignoreBans", true, model)
+    expect(result).toEqual({ success: { power: "ignoreBans", enabled: true } })
+    expect(model.upsert).toHaveBeenCalledWith({ uid: OWNER_UID, power: "ignoreBans", enabled: true })
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(true)
   })
 
-  test("turning a switch back ON deletes its row, then changes the memory", async () => {
+  test("turning a switch back OFF deletes its row, then changes the memory", async () => {
     const model = fakeModel()
-    await Service.changeOwn(OWNER_UID, "ignoreMutes", false, model)
-    const result = await Service.changeOwn(OWNER_UID, "ignoreMutes", true, model)
-    expect(result).toEqual({ success: { power: "ignoreMutes", enabled: true } })
+    await Service.changeOwn(OWNER_UID, "ignoreMutes", true, model)
+    const result = await Service.changeOwn(OWNER_UID, "ignoreMutes", false, model)
+    expect(result).toEqual({ success: { power: "ignoreMutes", enabled: false } })
     expect(model.destroy).toHaveBeenCalledWith({ where: { uid: OWNER_UID, power: "ignoreMutes" } })
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreMutes")).toBe(true)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreMutes")).toBe(false)
   })
 
   test("accounts that are not privileged are refused and nothing is saved", async () => {
@@ -85,25 +85,25 @@ describe("changeOwn", () => {
     const model = fakeModel()
     model.upsert.mockRejectedValue(new Error("Table 'privilege_switches' doesn't exist"))
     const log = jest.fn()
-    const result = await Service.changeOwn(OWNER_UID, "ignoreBans", false, model, log)
+    const result = await Service.changeOwn(OWNER_UID, "ignoreBans", true, model, log)
     expect(result).toEqual({ error: "Could not save the change." })
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(true)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreBans")).toBe(false)
     expect(log).toHaveBeenCalledTimes(1)
   })
 
   test("if deleting fails the memory is NOT changed either", async () => {
     const model = fakeModel()
-    await Service.changeOwn(OWNER_UID, "ignoreKicks", false, model)
+    await Service.changeOwn(OWNER_UID, "ignoreKicks", true, model)
     model.destroy.mockRejectedValue(new Error("db down"))
-    const result = await Service.changeOwn(OWNER_UID, "ignoreKicks", true, model, jest.fn())
+    const result = await Service.changeOwn(OWNER_UID, "ignoreKicks", false, model, jest.fn())
     expect(result).toEqual({ error: "Could not save the change." })
-    expect(Privileges.isPowerActive(OWNER_UID, "ignoreKicks")).toBe(false)
+    expect(Privileges.isPowerActive(OWNER_UID, "ignoreKicks")).toBe(true)
   })
 
   test("changing your own switch never touches another account", async () => {
-    await Service.changeOwn(OWNER_UID, "ignoreBans", false, fakeModel())
-    expect(Privileges.isPowerActive(DEV_UID, "ignoreBans")).toBe(true)
-    expect(Service.listOwn(DEV_UID)).toEqual({ ignoreMutes: true, ignoreKicks: true, ignoreBans: true })
+    await Service.changeOwn(OWNER_UID, "ignoreBans", true, fakeModel())
+    expect(Privileges.isPowerActive(DEV_UID, "ignoreBans")).toBe(false)
+    expect(Service.listOwn(DEV_UID)).toEqual({ ignoreMutes: false, ignoreKicks: false, ignoreBans: false })
   })
 
   test("the list of changeable powers cannot be edited by other code", () => {

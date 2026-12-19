@@ -2099,7 +2099,9 @@ class Game {
 
   onPlayerKick(data) {
     this.gameConnection.close()
-    if (data.isBan) {
+    if (data.message) {
+      this.main.onPlayerCantJoin({ message: data.message })
+    } else if (data.isBan) {
       this.main.onPlayerCantJoin({ message: i18n.t("Player.Banned") })
     } else {
       this.main.onPlayerCantJoin({ message: i18n.t("Player.Kicked") })
