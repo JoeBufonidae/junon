@@ -55,6 +55,11 @@ class MolotovCocktail extends BaseProjectile {
           let level = Math.floor(Math.random() * 4)
           platform.addFire(platform.getEffectLevel("fire") + level, { forceFlamable: true })
         }
+        // molotovs leave dirty floors behind
+        if (platform.hasCategory("platform") && platform.isPlatformDirtiable()) {
+          const dirt = 1 + Math.floor(Math.random() * 2)
+          for (let i = 0; i < dirt; i++) platform.addDirt()
+        }
         alreadyOnFire.push([platform.getRow(), platform.getCol()])
       }
     })
