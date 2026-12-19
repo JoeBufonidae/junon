@@ -964,11 +964,10 @@
       "drop": "AlienMeat",
       "useOriginalSize": true,
       "hasBlood": true,
-      "isTamable": true,
       "cost": {
         "gold": 800
       },
-      "attackGroups": ["players", "mobs"],
+      "attackGroups": ["players", "buildings", "mobs"],
       "dizzySprite": {
         "position": {
           "x": 0,
