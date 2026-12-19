@@ -224,6 +224,10 @@ Taintable.prototype = {
   },
 
   addDirt() {
+    if (this.getEffectLevel("dirt") >= this.getMaxEffectLevel() && typeof this.relocateDirt === "function") {
+      this.relocateDirt()
+      return
+    }
     this.setEffectLevel("dirt", this.getEffectLevel("dirt") + 1)
   },
 

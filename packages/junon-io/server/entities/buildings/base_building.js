@@ -1758,17 +1758,45 @@ class BaseBuilding extends BaseEntity {
 
   getEffectSpeedMultiplier(effect) {
     let multipliers = {
-      "dirt": 0.9,
       "blood": 0.8,
       "water": 0.8,
       "slime": 0.7,
       "web": 0.6
     }
 
+    // dirt gets worse with every level: 0.9, 0.8, 0.7, 0.6
+    if (effect === "dirt") return [1, 0.9, 0.8, 0.7, 0.6][this.getEffectLevel("dirt")] || 0.6
+
     return multipliers[effect] || 1
   }
 
+  // dirt that would overflow a full floor moves to a random adjacent floor instead (the total never grows)
+  relocateDirt() {
+    const maxHops = 8
+    const steps = [[-1, 0], [1, 0], [0, -1], [0, 1]]
+    let current = this
+    for (let hop = 0; hop < maxHops; hop++) {
+      const row = current.getTopLeftRow()
+      const col = current.getTopLeftCol()
+      const options = steps.map(([dr, dc]) => {
+        if (this.sector.groundMap.isOutOfBounds(row + dr, col + dc)) return null
+        return this.sector.platformMap.get(row + dr, col + dc)
+      }).filter((tile) => { return tile && tile.hasCategory("platform") && tile.isPlatformDirtiable() })
+      if (options.length === 0) return
+      const next = options[Math.floor(Math.random() * options.length)]
+      if (next.getDirtLevel() < next.getMaxEffectLevel()) {
+        next.addDirt()
+        return
+      }
+      current = next
+    }
+  }
+
   isFlamable() {
+    // dirty floors burn more easily
+    if (this.hasCategory("platform") && this.getDirtLevel() >= 3) return true
+
+
     if (typeof this.getConstants().isFlamable !== 'undefined') {
       return this.getConstants().isFlamable
     }
