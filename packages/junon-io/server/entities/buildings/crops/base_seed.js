@@ -248,13 +248,21 @@ class BaseSeed extends BaseDistribution {
     const isTenSecondInterval = this.game.timestamp % (Constants.physicsTimeStep * 10) === 0
     if (!isTenSecondInterval) return
 
-    let growStep = this.isWatered ? 2 : 1
-    growStep = growStep * this.sector.buildSpeed
+    const prevHealth = this.health
 
     if (this.hasEffect("miasma")) {
       this.consumeMiasma()
-    } else {
-      this.setHealth(this.health + growStep)
+    } else if (this.canGrow()) {
+      let growStep = this.isWatered ? 2 : 1
+      growStep = growStep * this.sector.buildSpeed / this.getGrowthSettings().growthSlowdown
+
+      // growth can be a fraction of a health point, so keep the remainder between ticks
+      this.growthRemainder = (this.growthRemainder || 0) + growStep
+      const whole = Math.floor(this.growthRemainder)
+      if (whole > 0) {
+        this.growthRemainder -= whole
+        this.setHealth(this.health + whole)
+      }
     }
 
     if (this.isCropHarvestable()) {
@@ -262,9 +270,26 @@ class BaseSeed extends BaseDistribution {
     }
 
     let growthPercentageWhereWaterReset = 35
-    if (this.health % growthPercentageWhereWaterReset === 0) {
+    if (this.health !== prevHealth && this.health % growthPercentageWhereWaterReset === 0) {
       this.setIsWatered(false)
     }
+  }
+
+  // ---- Tuning: crop growth ----
+  getGrowthSettings() {
+    return {
+      growthSlowdown: 4,   // crops take this many times longer to grow
+      requireOxygen: true  // no growth at all unless the crop's room has oxygen
+    }
+  }
+
+  canGrow() {
+    if (!this.getGrowthSettings().requireOxygen) return true
+    if (this.sector.settings["isOxygenEnabled"] === false) return true
+
+    const tile = this.container.platformMap.get(this.getRow(), this.getCol())
+    const room = tile && tile.room
+    return !!(room && room.isOxygenated)
   }
 
   getMiasmaDamage() {
