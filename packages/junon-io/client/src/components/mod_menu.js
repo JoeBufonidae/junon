@@ -14,6 +14,7 @@ class ModMenu {
   constructor(main) {
     this.main = main
     this.menuEl = document.querySelector("#mod_menu_container")
+    this.bodyEl = this.menuEl.querySelector(".mod_menu_body")
     this.rowsEl = this.menuEl.querySelector(".mod_switch_rows")
     this.infoEl = this.menuEl.querySelector("#mod_menu_info")
     this.switches = {}
@@ -57,29 +58,33 @@ class ModMenu {
 
   buildWorldSection() {
     const section = document.createElement("div")
-    section.style.marginTop = "20px"
     section.innerHTML =
-      "<p>Find a world (name, or full player name)</p>" +
-      "<input type='text' class='mod_find_input' style='width: 70%; color: black'> " +
-      "<button class='mod_find_btn ui_btn'>Search</button>" +
-      "<div class='mod_find_results' style='max-height: 200px; overflow-y: auto'></div>" +
-      "<p>World link or ID</p>" +
-      "<input type='text' class='mod_world_input' style='width: 90%; color: black'>" +
-      "<p>Reason</p>" +
-      "<input type='text' class='mod_world_reason' style='width: 90%; color: black'>" +
-      "<div style='margin-top: 10px'>" +
-        "<button class='mod_lock_btn ui_btn'>Lock</button> " +
-        "<button class='mod_unlock_btn ui_btn'>Unlock</button>" +
+      "<div class='mod_section'>" +
+        "<div class='mod_section_title'>Find a world</div>" +
+        "<div class='mod_row'>" +
+          "<input type='text' class='mod_input mod_find_input' placeholder='World name or full player name'>" +
+          "<button class='mod_find_btn ui_btn'>Search</button>" +
+        "</div>" +
+        "<div class='mod_find_results'></div>" +
       "</div>" +
-      "<div style='margin-top: 20px'>" +
-        "<label><input type='checkbox' class='mod_ban_owner' checked> Also ban the owner</label>" +
-        "<p>Days (blank = permanent)</p>" +
-        "<input type='number' min='1' class='mod_ban_days' style='color: black'> " +
-        "<button class='mod_ban_world_btn ui_btn' style='background-color: #bf5036'>Ban World (delete)</button>" +
-      "</div>" +
-      "<p class='mod_world_status'></p>"
+      "<div class='mod_section'>" +
+        "<div class='mod_section_title'>World actions</div>" +
+        "<input type='text' class='mod_input mod_world_input' placeholder='World link or ID'>" +
+        "<input type='text' class='mod_input mod_world_reason' placeholder='Reason (optional)'>" +
+        "<div class='mod_row'>" +
+          "<button class='mod_lock_btn ui_btn'>Lock</button>" +
+          "<button class='mod_unlock_btn ui_btn'>Unlock</button>" +
+        "</div>" +
+        "<div class='mod_section_title mod_danger_title'>Ban world</div>" +
+        "<label class='mod_check'><input type='checkbox' class='mod_ban_owner' checked> Also ban the owner</label>" +
+        "<div class='mod_row'>" +
+          "<input type='number' min='1' class='mod_input mod_ban_days' placeholder='Ban days (blank = permanent)'>" +
+          "<button class='mod_ban_world_btn ui_btn'>Ban World (delete)</button>" +
+        "</div>" +
+        "<p class='mod_world_status'></p>" +
+      "</div>"
 
-    this.infoEl.parentNode.appendChild(section)
+    this.bodyEl.appendChild(section)
     this.worldEl = section
 
     section.querySelector(".mod_find_btn").addEventListener("click", () => { this.findWorlds() })
@@ -174,13 +179,15 @@ class ModMenu {
 
   buildBadgeSection() {
     const section = document.createElement("div")
-    section.style.marginTop = "20px"
+    section.className = "mod_section"
     section.innerHTML =
-      "<p>Badges: full username</p>" +
-      "<input type='text' class='mod_badge_user' style='width: 90%; color: black'>" +
-      "<div style='margin-top: 10px'>" +
-        "<select class='mod_badge_select' style='color: black'></select> " +
-        "<button class='mod_badge_give ui_btn'>Give</button> " +
+      "<div class='mod_section_title'>Badges</div>" +
+      "<input type='text' class='mod_input mod_badge_user' placeholder='Full username'>" +
+      "<div class='mod_row'>" +
+        "<select class='mod_input mod_badge_select'></select>" +
+      "</div>" +
+      "<div class='mod_row'>" +
+        "<button class='mod_badge_give ui_btn'>Give</button>" +
         "<button class='mod_badge_remove ui_btn'>Remove</button>" +
       "</div>" +
       "<p class='mod_badge_status'></p>"
@@ -193,7 +200,7 @@ class ModMenu {
       select.appendChild(option)
     })
 
-    this.infoEl.parentNode.appendChild(section)
+    this.bodyEl.appendChild(section)
 
     const run = async (route) => {
       const status = section.querySelector(".mod_badge_status")

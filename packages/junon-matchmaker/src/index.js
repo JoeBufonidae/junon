@@ -698,6 +698,13 @@ class MatchmakerServer {
       res.end()
     })
 
+    app.options('/remove_badge', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
     app.post('/remove_badge', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       this.readJson(res).then(async (body) => {
@@ -796,6 +803,13 @@ class MatchmakerServer {
       })
     })
     
+    app.options('/find_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
     app.post('/find_worlds', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       this.readJson(res).then(async (body) => {
@@ -838,6 +852,13 @@ class MatchmakerServer {
       })
     })
 
+    app.options('/lock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
     app.post('/lock_world', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       this.readJson(res).then(async (body) => {
@@ -876,6 +897,13 @@ class MatchmakerServer {
       })
     })
 
+    app.options('/unlock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
     app.post('/unlock_world', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       this.readJson(res).then(async (body) => {
@@ -896,6 +924,13 @@ class MatchmakerServer {
           res.end(JSON.stringify({ error: "Error unlocking world: " + e.message }))
         }
       })
+    })
+
+    app.options('/ban_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
     })
 
     app.post('/ban_world', (res, req) => {

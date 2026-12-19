@@ -18,7 +18,7 @@ const POWERS = Object.freeze([
 // account uid -> list of powers. To add a mod later: add a line here with only the powers they should get.
 const ACCOUNTS = new Map([
   ["5t1H4HSXgGRzCw0isgiwxBf2cXn2", POWERS],
-  // the old owner keeps every power except deleting worlds, so nothing he does is permanent
+  //cant accidentally do anything permanent but still retains all other power
   ["jEleFj7LAVhfv8FwLEKejEj6ESx2", POWERS.filter((power) => power !== "deleteWorld")]
 ])
 

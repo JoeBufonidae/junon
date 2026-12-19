@@ -736,6 +736,9 @@ class Team extends BaseTransientEntity {
     if (!member) return
 
     if (!this.canKick(user, member)) {
+      if (this.hasIgnorePower(member, "ignoreKicks")) {
+        member.showChatError(user.name + " tried to kick you, but Ignore kicks blocked it")
+      }
       user.showError("Permission Denied")
       return
     }
@@ -805,6 +808,9 @@ class Team extends BaseTransientEntity {
     }
 
     if (!this.canBan(user, member)) {
+      if (!member.isSectorOwner() && this.hasIgnorePower(member, "ignoreBans")) {
+        member.showChatError(user.name + " tried to ban you, but Ignore bans blocked it")
+      }
       user.showError("Permission Denied")
       return
     }
