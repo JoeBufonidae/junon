@@ -4671,7 +4671,7 @@ class Player extends BaseEntity {
 
     let multiplier = platform ? platform.getSpeedMultiplier() : 1
     // rock, soil and lattice are slower to walk on than dirty floors (0.9)
-    if (this.isOnRockLikeTile()) multiplier = Math.min(multiplier, 0.5)
+    if (this.isOnRockLikeTile()) multiplier = Math.min(multiplier, 0.6)
     let playerSpeedMultiplier = this.getSpeedMultiplier()
     let totalMultiplier = multiplier * playerSpeedMultiplier
 

@@ -35,7 +35,8 @@ class Brood extends LandMob {
   // ---- Tuning: speed in oxygen ----
   getOxygenSpeedSettings() {
     return {
-      oxygenatedSpeed: 10 // speed while standing in an oxygenated room (base speed is in constants.json)
+      oxygenSpeedBonus: 5, // extra speed while standing in an oxygenated room
+      speedPerTwoLevels: 1 // extra speed for every 2 brood levels
     }
   }
 
@@ -47,9 +48,11 @@ class Brood extends LandMob {
 
     const platform = this.getStandingPlatform()
     const isInOxygen = !!(platform && platform.room && platform.room.isOxygenated)
-    if (!isInOxygen) return speed
+    const settings = this.getOxygenSpeedSettings()
+    const levelBonus = Math.floor(this.getLevel() / 2) * settings.speedPerTwoLevels * Constants.globalSpeedMultiplier
+    if (!isInOxygen) return speed + levelBonus
 
-    return this.getOxygenSpeedSettings().oxygenatedSpeed * Constants.globalSpeedMultiplier
+    return speed + settings.oxygenSpeedBonus * Constants.globalSpeedMultiplier + levelBonus
   }
 
   // ---- Tuning: miasma ----
@@ -66,6 +69,13 @@ class Brood extends LandMob {
       this.setHealth(Math.min(max, this.health + this.getMiasmaSettings().healPerTick))
     }
     return 0
+  }
+
+  // broods only go after buildings when there is no blood around (players and mobs always stay targets)
+  getAttackableGroups() {
+    const groups = super.getAttackableGroups()
+    if (!this.isBloodNearby) return groups
+    return groups.filter((group) => { return group !== "buildings" })
   }
 
   // ---- Tuning: eating blood ----
@@ -109,6 +119,7 @@ class Brood extends LandMob {
     this.nextBloodScanAt = now + Math.round(Constants.physicsTimeStep * settings.scanSeconds)
 
     const tile = this.findBloodTile(settings)
+    this.isBloodNearby = !!tile
     if (!tile) {
       if (this.bloodTarget && this.getAttraction() === this.bloodTarget) this.setAttraction(null)
       this.bloodTarget = null

@@ -978,7 +978,7 @@
         "rotation": 0
       },
       "stats": {
-        "speed": 5,
+        "speed": 2,
         "reload": 1000,
         "health": 10,
         "damage": 2,
@@ -7584,7 +7584,7 @@
       "isBottleFillable": true,
       "isInteractable": true,
       "bottleDescription": "Use to refill oxygen tanks",
-      "speedMultiplier": 0.7,
+      "speedMultiplier": 0.3,
       "showLiquidTrail": true,
       "liquidTrailColor": "#75d3e6",
       "minimapColor": "#1269b9"

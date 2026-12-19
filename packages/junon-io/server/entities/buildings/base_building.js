@@ -1764,8 +1764,8 @@ class BaseBuilding extends BaseEntity {
       "web": 0.6
     }
 
-    // dirt gets worse with every level: 0.9, 0.8, 0.7, 0.6
-    if (effect === "dirt") return [1, 0.9, 0.8, 0.7, 0.6][this.getEffectLevel("dirt")] || 0.6
+    // dirt gets worse with every level: 1 (none), 0.9, 0.8, 0.7
+    if (effect === "dirt") return [1, 1, 0.9, 0.8, 0.7][this.getEffectLevel("dirt")] || 0.7
 
     return multipliers[effect] || 1
   }
