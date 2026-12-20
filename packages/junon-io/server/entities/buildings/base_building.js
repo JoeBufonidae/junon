@@ -1766,7 +1766,6 @@ class BaseBuilding extends BaseEntity {
 
   getEffectSpeedMultiplier(effect) {
     let multipliers = {
-      "blood": 0.8,
       "water": 0.8,
       "slime": 0.7,
       "web": 0.6

@@ -4676,7 +4676,33 @@ class Player extends BaseEntity {
     let totalMultiplier = multiplier * playerSpeedMultiplier
 
     if (platform || this.sector.hasGravity()) {
-      vec2.scale(body.velocity, targetVelocity, totalMultiplier) // player velocity is immediately applied instead of lerped
+      if (this.isSlidingOnBlood(platform)) {
+        // on blood, velocity eases toward the wanted velocity instead of snapping to it
+        const slip = this.getBloodSlipSettings()
+        const bloodLevel = Math.min(platform.getEffectLevel("blood"), 4)
+        const grip = slip.gripByLevel[bloodLevel]
+        if (!this.wasSlippingOnBlood && this.isMoving()) {
+          // stepping onto blood while moving: skid sideways
+          const speed = vec2.length(body.velocity)
+          if (speed > 1) {
+            const side = (Math.random() < 0.5 ? -1 : 1) * slip.entryKick
+            const vx = body.velocity[0]
+            const vy = body.velocity[1]
+            // add a push perpendicular to the direction of travel
+            body.velocity[0] = vx - vy * side
+            body.velocity[1] = vy + vx * side
+          }
+        }
+        this.wasSlippingOnBlood = true
+        const wantedX = this.isMoving() ? targetVelocity[0] * totalMultiplier : 0
+        const wantedY = this.isMoving() ? targetVelocity[1] * totalMultiplier : 0
+        body.velocity[0] += (wantedX - body.velocity[0]) * grip
+        body.velocity[1] += (wantedY - body.velocity[1]) * grip
+        if (!this.isMoving() && vec2.length(body.velocity) < 1) vec2.set(body.velocity, 0, 0)
+      } else {
+        this.wasSlippingOnBlood = false
+        vec2.scale(body.velocity, targetVelocity, totalMultiplier) // player velocity is immediately applied instead of lerped
+      }
     } else {
       // no platform
       vec2.scale(targetVelocity, targetVelocity, totalMultiplier)
@@ -4691,9 +4717,23 @@ class Player extends BaseEntity {
     }
   }
 
+  // ---- Tuning: slipping on blood ----
+  getBloodSlipSettings() {
+    return {
+      gripByLevel: [1, 0.08, 0.06, 0.04, 0.03], // share of the gap to your wanted velocity closed each tick, by blood level (lower = slipperier)
+      entryKick: 0.35 // sideways kick, as a share of your speed, when you step onto blood while moving
+    }
+  }
+
+  isSlidingOnBlood(platform) {
+    if (!platform || this.isControllingGhost()) return false
+    return typeof platform.getEffectLevel === "function" && platform.getEffectLevel("blood") > 0
+  }
+
   dampenVelocity() {
     const platform = this.getStandingPlatform()
     if (platform) {
+      if (this.isSlidingOnBlood(platform)) return
       super.dampenVelocity()
     } else {
       if (!this.isMoving()) {
