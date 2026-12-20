@@ -922,12 +922,20 @@ class BaseBuilding extends BaseEntity {
     const hasSoil = hits.find((hit) => { return hit.entity && hit.entity.hasCategory("soil") })
 
     return !hasSoil &&
+           this.isOnFloorIfRequired(container, x, y, w, h) &&
            this.isOnValidPlatform(container, x, y, w, h, angle, player) &&
            !this.isOnHangar(container, x, y, w, h) &&
            !this.hasRailNeighbor(container, x, y, w, h) &&
            !container.railMap.isOccupied(x, y, w, h) &&
            !container.armorMap.isOccupied(x, y, w, h) &&
            !container.structureMap.isOccupied(x, y, w, h)
+  }
+
+  // structures with "requiresFloor": true in constants.json can only be placed where every tile has a built floor
+  static isOnFloorIfRequired(container, x, y, w, h) {
+    if (!this.prototype.getConstants().requiresFloor) return true
+    const hits = container.groundMap.hitTestTile(this.prototype.getBox(x, y, w, h), false, false)
+    return hits.every((hit) => { return !!container.platformMap.get(hit.row, hit.col) })
   }
 
   static getPaddedRelativeBox(box) {

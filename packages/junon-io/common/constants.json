@@ -7269,6 +7269,7 @@
       "description": "Restores player stamina. Faster with no suit"
     },
     "FlamethrowerTurret": {
+      "requiresFloor": true,
       "width": 64,
       "height": 64,
       "cost": {
@@ -7299,9 +7300,10 @@
         "health": "+50",
         "count": "+1"
       },
-      "description": "Shoots flames at targets. Requires fuel and power."
+      "description": "Shoots flames at targets. Requires fuel and power. Must be placed on floors."
     },
     "MiniTurret": {
+      "requiresFloor": true,
       "width": 64,
       "height": 64,
       "energy": 25,
@@ -7332,7 +7334,7 @@
         "health": "+50",
         "count": "+1"
       },
-      "description": "Sentry Turret. Needs Power and Ammunition. Damage 15"
+      "description": "Sentry Turret. Needs Power and Ammunition. Damage 15. Must be placed on floors."
     },
     "Turret": {
       "width": 64,
@@ -7377,6 +7379,7 @@
       "description": "Shoots a continuous beam of focused energy. [Requires Energy]"
     },
     "TeslaCoil": {
+      "requiresFloor": true,
       "width": 64,
       "height": 64,
       "cost": {
@@ -7401,9 +7404,10 @@
         "health": "+50",
         "count": "+1"
       },
-      "description": "Strikes Lightning Bolt to up to 4 targets"
+      "description": "Strikes Lightning Bolt to up to 4 targets. Must be placed on floors."
     },
     "BomberTurret": {
+      "requiresFloor": true,
       "width": 64,
       "height": 64,
       "cost": {
@@ -7433,9 +7437,10 @@
         "health": "+50",
         "count": "+1"
       },
-      "description": "Blast your enemies with this powerful and capable turret."
+      "description": "Blast your enemies with this powerful and capable turret. Must be placed on floors."
     },
     "MissileTurret": {
+      "requiresFloor": true,
       "width": 64,
       "height": 64,
       "cost": {
@@ -7466,9 +7471,10 @@
         "health": "+50",
         "count": "+1"
       },
-      "description": "Launches homing missile towards locked target."
+      "description": "Launches homing missile towards locked target. Must be placed on floors."
     },
     "Revitalizer": {
+      "requiresFloor": true,
       "width": 64,
       "height": 64,
       "cost": {
@@ -7498,7 +7504,7 @@
         "health": "+50",
         "count": "+1"
       },
-      "description": "Slowly repairs damaged structures. Requires fuel and power."
+      "description": "Slowly repairs damaged structures. Requires fuel and power. Must be placed on floors."
     },
     "Cannon": {
       "width": 64,
