@@ -3186,6 +3186,40 @@ initSettings(entities) {
     return Object.keys(this.flames).length
   }
 
+  // rooms a burning thing belongs to (floors and structures: the room of their tile, walls and doors: every room they touch)
+  getRoomsOfEntity(entity) {
+    const rooms = {}
+    const add = (room) => { if (room && room.id !== undefined) rooms[room.id] = room }
+
+    if (entity.rooms) Object.values(entity.rooms).forEach(add)
+    if (entity.room) add(entity.room)
+
+    // walls: also look at the floor tiles on each side, since the wall's own room list can miss a room (e.g. when the other side is space)
+    if (entity.hasCategory && entity.hasCategory("wall") && typeof entity.getSideTiles === "function") {
+      entity.getSideTiles(this.platformMap).forEach((hit) => {
+        if (hit.entity) add(hit.entity.room)
+      })
+    }
+
+    if (Object.keys(rooms).length === 0 && this.platformMap && entity.getRow) {
+      const tile = this.platformMap.get(entity.getRow(), entity.getCol())
+      if (tile) add(tile.room)
+    }
+
+    return Object.values(rooms)
+  }
+
+  // true if anything in this room is on fire
+  roomHasFire(room) {
+    if (!room) return false
+    for (let id in this.flames) {
+      const flame = this.flames[id]
+      if (!flame || flame.isRemoved) continue
+      if (this.getRoomsOfEntity(flame).some((r) => { return r === room })) return true
+    }
+    return false
+  }
+
   addFlame(entity) {
     this.flames[entity.getId()] = entity
     this.game.triggerEvent("FlameAdded", { row: entity.getRow(), col: entity.getCol() })

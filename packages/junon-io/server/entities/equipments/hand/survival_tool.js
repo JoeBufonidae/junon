@@ -58,6 +58,17 @@ class SurvivalTool extends MeleeEquipment {
       return false
     }
 
+    // floors in a room with a fire, and walls touching one, cannot be deconstructed either
+    const sector = targetEntity.sector
+    if (sector && typeof sector.roomHasFire === "function" &&
+        typeof targetEntity.hasCategory === "function" &&
+        (targetEntity.hasCategory("platform") || targetEntity.hasCategory("wall"))) {
+      if (sector.getRoomsOfEntity(targetEntity).some((room) => { return sector.roomHasFire(room) })) {
+        if (typeof player.showError === "function") player.showError("Can't deconstruct during a fire")
+        return false
+      }
+    }
+
     return targetEntity.canBeSalvagedBy(player)
   }
 
