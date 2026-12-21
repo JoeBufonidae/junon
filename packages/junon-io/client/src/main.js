@@ -1230,6 +1230,8 @@ class Main {
   onOnlineList(data) {
     if (!data.online) return
 
+    // the server's list is the full picture, so replace the old one instead of adding to it
+    this.onlinePlayers = {}
     data.online.forEach((uid) => {
       this.onlinePlayers[uid] = true
     })

@@ -561,8 +561,8 @@ class MatchmakerServer {
             ]
           },
           include: [
-            { model: User, as: 'sender', attributes:['username'] },
-            { model: User, as: 'receiver', attributes:['username'] }
+            { model: User, as: 'sender', attributes:['username', 'lastOnlineAt'] },
+            { model: User, as: 'receiver', attributes:['username', 'lastOnlineAt'] }
           ]
         })
 

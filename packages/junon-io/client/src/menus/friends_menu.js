@@ -182,17 +182,32 @@ class FriendsMenu extends BaseMenu {
     let onlineRows = []
     let offlineRows = []
 
+    let offlineFriends = []
+
     for (let uid in this.game.main.friends) {
       let data = this.game.main.friends[uid]
       if (this.getOnlineStatus(data) === "Online") {
         onlineRows.push(this.createFriendEl(data))
       } else {
-        offlineRows.push(this.createFriendEl(data))
+        offlineFriends.push(data)
       }
+    }
+
+    // offline friends: most recently online first; missing times sort last
+    offlineFriends.sort((a, b) => this.getLastOnlineTime(b) - this.getLastOnlineTime(a))
+    for (let data of offlineFriends) {
+      offlineRows.push(this.createFriendEl(data))
     }
 
     // online first, then offline
     this.drawRowsInBatches(onlineRows.concat(offlineRows))
+  }
+
+  getLastOnlineTime(data) {
+    let isRequestSentByMe = data.userUid === this.game.main.uid
+    let friend = isRequestSentByMe ? data.receiver : data.sender
+    let time = friend && friend.lastOnlineAt ? new Date(friend.lastOnlineAt).getTime() : 0
+    return isNaN(time) ? 0 : time
   }
 
   drawRowsInBatches(rows) {
