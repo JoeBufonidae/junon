@@ -90,6 +90,7 @@ class MatchmakerServer {
 
   init() {
     this.onlinePlayers = {}
+    this.openSockets = {} // uid -> every open socket for that account (one per tab)
 
     this.onlinePlayersByIp = {}
     this.onlinePlayersByHost = {}
@@ -316,6 +317,14 @@ class MatchmakerServer {
       })
 
       if (socket.uid) {
+        let remaining = (this.openSockets[socket.uid] || []).filter((s) => s !== socket)
+        if (remaining.length > 0) {
+          // still open in another tab: stay online, and point online lookups at a live socket
+          this.openSockets[socket.uid] = remaining
+          if (this.onlinePlayers[socket.uid] === socket) this.onlinePlayers[socket.uid] = remaining[remaining.length - 1]
+          return
+        }
+        delete this.openSockets[socket.uid]
         delete this.onlinePlayers[socket.uid]
         User.update({ lastOnlineAt: new Date() }, { where: { uid: socket.uid } }).catch((e) => {
           ExceptionReporter.captureException(e)
@@ -1397,6 +1406,7 @@ class MatchmakerServer {
       let uid = await this.getUidFromRequest(data.idToken, data.uid)
       if (!uid) return
 
+      this.openSockets[uid] = (this.openSockets[uid] || []).filter((s) => s !== socket).concat([socket])
       this.onlinePlayers[uid] = socket
       socket.uid = uid
 

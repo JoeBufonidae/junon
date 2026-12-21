@@ -284,10 +284,10 @@ class FriendsMenu extends BaseMenu {
     let isRequestSentByMe = data.userUid === this.game.main.uid
     if (isRequestSentByMe) {
       friendUid = data.friendUid
-      friendName = data.receiver.username
+      friendName = data.receiver ? data.receiver.username : "Unknown"
     } else {
       friendUid = data.userUid
-      friendName = data.sender.username
+      friendName = data.sender ? data.sender.username : "Unknown"
     }
 
     let status = this.game.main.onlinePlayers[friendUid] ? "Online" : "Offline"
