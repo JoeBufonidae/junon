@@ -352,6 +352,16 @@ class EventHandler {
     return ''
   }
 
+  // returns the terrain name at a tile, like "Rock" or "CopperAsteroid"; an empty tile is sky
+  getTerrainByCoords(row, col) {
+    let Helper = require("../../common/helper")
+    if (this.sector.groundMap.isOutOfBounds(row, col)) return 'Out of bounds'
+    let terrain = this.sector.groundMap.get(row, col)
+    if (!terrain) return 'Sky'
+    let name = Helper.getTerrainNameById(terrain.getType())
+    return name || ''
+  }
+
   getOxygen(playerId) {
     let player = this.getPlayer(playerId)
     if (!player) return 0
@@ -1806,6 +1816,7 @@ class EventHandler {
       "$getLowercase": true,
       "$getDate": true,
       "$getEntityDistance": true,
+      "$getTerrainByCoords": true,
     }
   }
 
