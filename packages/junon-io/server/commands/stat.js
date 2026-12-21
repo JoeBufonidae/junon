@@ -276,8 +276,8 @@ class Stat extends BaseCommand {
         damage: entity.getDamage(),
         range: entity.getAttackRange(),
         reload: entity.getReload(),
-        usage: entity.instance.usage,
-        capacity: entity.instance.getUsageCapacity()
+        usage: entity.instance ? entity.instance.usage : null,
+        capacity: entity.instance ? entity.instance.getUsageCapacity() : 0
       }
     } else if (entity.isTower()) {
       return {
@@ -391,8 +391,8 @@ class Stat extends BaseCommand {
         stats['damage']   = this.sector.entityCustomStats[entity.id].damage
         stats['range']    = this.sector.entityCustomStats[entity.id].range
         stats['reload']   = this.sector.entityCustomStats[entity.id].reload
-        stats['usage']    = entity.instance.usage
-        stats['capacity'] = entity.instance.getUsageCapacity()
+        stats['usage']    = entity.instance ? entity.instance.usage : null
+        stats['capacity'] = entity.instance ? entity.instance.getUsageCapacity() : 0
       }
     } else {
       if (entity.isMob()) {
@@ -416,8 +416,8 @@ class Stat extends BaseCommand {
         stats['damage'] = entity.getDamage()
         stats['range'] = entity.getAttackRange()
         stats['reload'] = entity.getReload()
-        stats['usage'] = entity.instance.usage
-        stats['capacity'] = entity.instance.getUsageCapacity()
+        stats['usage'] = entity.instance ? entity.instance.usage : null
+        stats['capacity'] = entity.instance ? entity.instance.getUsageCapacity() : 0
       }
     }
 

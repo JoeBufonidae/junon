@@ -109,6 +109,9 @@ class Item extends BaseTransientEntity {
     if (!this.instance) {
       const klass = this.getKlass(this.type)
       if (!klass) return 1
+      const sector = this.getSector()
+      const stats = sector && (sector.entityCustomStats[this.id] || sector.itemCustomStats[this.type])
+      if (stats && stats.reload) return stats.reload
       return (klass.prototype.getReload() || 500) 
     }
 
@@ -589,14 +592,17 @@ class Item extends BaseTransientEntity {
     return Equipments.forType(this.type).prototype.isWeapon()
   }
 
+  // a stack that is not loaded has no instance, so fall back to its class like getReload() does
   getDamage() {
-    if (this.isWeapon()) return this.instance.getEquipmentDamage()
-    return 0
+    if (!this.isWeapon()) return 0
+    if (this.instance) return this.instance.getEquipmentDamage()
+    return this.getKlass(this.type).prototype.getEquipmentDamage()
   }
 
   getAttackRange() {
-    if (this.isWeapon()) return this.instance.getRange()
-    return 0
+    if (!this.isWeapon()) return 0
+    if (this.instance) return this.instance.getRange()
+    return this.getKlass(this.type).prototype.getRange()
   }
 
   isFireArmOrThrowable() {
