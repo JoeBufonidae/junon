@@ -58,7 +58,7 @@ class Game {
 
       let sectorName
       if (sectorData.name) {
-        sectorName = this.replaceBadWords(sectorData.name).replace(/\*/g, "")
+        sectorName = this.replaceBadWords(sectorData.name)
       }
 
       this.sectorName = this.name = sectorName || `Sector ${this.sectorUid}`
@@ -1198,8 +1198,9 @@ async setGameMode(gameMode) {
 
     // the database name is the world's name: the list, the running world and the owner's team all follow it
     try {
-      if (this.sector && this.sectorModel && this.sectorModel.name && this.sector.name !== this.sectorModel.name) {
-        this.sector.name = this.sectorModel.name
+      if (this.sector && this.sectorModel && this.sectorModel.name) {
+        let censoredName = this.replaceBadWords(this.sectorModel.name)
+        if (this.sector.name !== censoredName) this.sector.name = censoredName
       }
       if (creatorTeam && !this.isPvP() && !this.isMiniGame()) {
         let worldName = this.sector.getName() || this.sectorName

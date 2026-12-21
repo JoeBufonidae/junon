@@ -19,6 +19,11 @@ class BadWordsFilter {
     this.regExp = new RegExp("(" + badWordsText.join("|") + ")", 'gi')
   }
 
+  static replaceBadWords(text) {
+    this.init()
+    return String(text == null ? "" : text).replace(this.regExp, "****")
+  }
+
   static isBadWord(text) {
     this.init()
 
