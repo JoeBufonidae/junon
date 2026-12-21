@@ -27,6 +27,15 @@ class Ventilator extends BaseBuilding {
     super.unregister()
   }
 
+  canBeSalvagedBy(player) {
+    if (this.isInProtectedRoomFor(player)) {
+      player.showError("You dont have permission to deconstruct this")
+      return false
+    }
+
+    return super.canBeSalvagedBy(player)
+  }
+
   getConstantsTable() {
     return "Buildings.Ventilator"
   }

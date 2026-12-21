@@ -10,7 +10,7 @@ const PvPExplorer = require("./components/pvp_explorer")
 const SettingsMenu = require("./components/settings_menu")
 const MiniGameDetailsMenu = require("./components/minigame_details_menu")
 const BanManager = require("./components/ban_manager")
-const EventBadgeManager = require("./components/event_badge_manager")
+const ModMenu = require("./components/mod_menu")
 const GameConnection = require("./components/game_connection")
 const ExceptionReporter = require("./util/exception_reporter")
 const ClientHelper = require("./util/client_helper")
@@ -662,6 +662,15 @@ class Main {
     return window.location.host.split('.')[0]
   }
 
+  trackJoin(via, sectorId) {
+    try {
+      let data = { via: via }
+      if (typeof sectorId === "string") data.sectorId = sectorId
+      if (this.isLoggedIn()) data.loggedIn = true
+      this.sendToMatchmaker({ event: "JoinWorld", data: data })
+    } catch (e) {}
+  }
+
   requestGame(url, options = {}) {
     if (!url) return
 
@@ -695,6 +704,17 @@ class Main {
   }
 
   connectGame(url, cb) {
+    if (this.isGuestInOwnColony() && !this.guestLeaveApproved) {
+      this.showGuestLeaveWarning(() => {
+        this.guestLeaveApproved = true
+        this.connectGame(url, cb)
+      }, () => {
+        this.enableJoin()
+      })
+      return
+    }
+    this.guestLeaveApproved = false
+
     if (this.gameExplorer.isInGame()) {
       SocketUtil.emit("LeaveGame", {})
     }
@@ -783,7 +803,7 @@ class Main {
 
   initBanManagerMenu() {
     this.banManager = new BanManager(this)
-    this.eventBadgeManager = new EventBadgeManager(this)
+    this.modMenu = new ModMenu(this)
   }
 
   getCookieInstance() {
@@ -1156,7 +1176,9 @@ class Main {
       idToken: idToken,
       uid: uid,
       username: username,
-      email: this.user.email
+      email: this.user.email,
+      anonId: this.getAnonId(),
+      source: this.signupSource || "homepage"
     }
 
     ClientHelper.httpPost(matchmakerUrl + "create_user", data, {
@@ -1170,6 +1192,8 @@ class Main {
             // success
             this.renderLoggedInUser(username)
             this.hideUsernameInputForm()
+            this.signupSource = null
+            this.claimColonyIfPending()
           }
         } catch(e) {
           document.getElementById("username_errors").innerText = "Unable to create user"
@@ -1434,7 +1458,8 @@ class Main {
     document.querySelector(".imposter_game_mode_entry").addEventListener("click", this.onImposterGameModeClick.bind(this), true)
     document.querySelector(".invite_link_copy_btn").addEventListener("click", this.onCopyInviteLinkBtnCLick.bind(this), true)
     document.querySelector(".open_ban_list_btn").addEventListener("click", this.onOpenBanListClick.bind(this), true)
-    document.querySelector(".open_event_badges_btn").addEventListener("click", this.onOpenEventBadgesMenu.bind(this), true)
+    document.querySelector(".open_mod_menu_btn").addEventListener("click", this.onOpenModMenu.bind(this), true)
+    document.querySelector(".main_menu .ingame_mod_menu_btn").addEventListener("click", this.onOpenModMenu.bind(this), true)
 
     // disable right click because it causes some keyup event listener not firing bug (that causes player to move indefinitely)
     document.addEventListener("contextmenu", function(e){
@@ -1490,8 +1515,8 @@ class Main {
     this.banManager.open()
   }
 
-  onOpenEventBadgesMenu() {
-    this.eventBadgeManager.open()
+  onOpenModMenu() {
+    this.modMenu.open()
   }
 
   onCopyInviteLinkBtnCLick() {
@@ -1674,6 +1699,7 @@ class Main {
   }
 
   onDefaultPlayBtnClick(e) {
+    this.sendToMatchmaker({ event: "NewGameClicked", data: {} })
     this.onNewColonyLaunchBtnClick()
   }
 
@@ -1807,13 +1833,28 @@ class Main {
             : document.location.href
   }
 
+  getEntrySource() {
+    let out = { ref: "direct" }
+    try {
+      let src = this.getUrlParam().get("src")
+      if (src) out.src = String(src).toLowerCase().slice(0, 40)
+      if (document.referrer) {
+        let host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, "")
+        let own = window.location.hostname.toLowerCase().replace(/^www\./, "")
+        if (host && host !== own) out.ref = host
+      }
+    } catch (e) {}
+    return out
+  }
+
   sendToMatchmaker(json) {
     let matchmakerSocket = this.getMatchmakerSocket()
     if (matchmakerSocket.readyState !== WebSocket.OPEN) return
 
-    if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed"].indexOf(json.event) !== -1) {
+    if (["Visit", "NewColony", "BootSector", "JoinMiniGame", "LoginStarted", "LoginCompleted", "SignInCancelled", "SignInFailed", "JoinWorld", "NewGameClicked"].indexOf(json.event) !== -1) {
       let anonId = this.getAnonId()
       if (anonId) json.data = Object.assign({}, json.data, { anonId: anonId })
+      if (typeof this.sessionId === "string" && this.sessionId) json.data = Object.assign({}, json.data, { visitId: this.sessionId })
     }
 
     matchmakerSocket.send(JSON.stringify(json))
@@ -1882,6 +1923,73 @@ class Main {
   }
 
   onExitGameMenuBtnClick(e) {
+    this.pendingAfterClaim = null
+    if (this.game.isAnonymousGame() && this.game.isCreatedByPlayer()) {
+      this.showGuestLeaveWarning(this.doExitGame.bind(this), () => {})
+      return
+    }
+
+    this.doExitGame()
+  }
+
+  onGuestExitLoginClick(providerName) {
+    this.game.closeInGameMenu()
+    this.isClaimingColonyOnLogin = true
+    this.signupSource = "save_world"
+    FirebaseClientHelper.signIn(providerName)
+  }
+
+  onGuestLoginAborted() {
+    if (!this.isClaimingColonyOnLogin) return
+    this.isClaimingColonyOnLogin = false
+    this.signupSource = null
+    this.pendingAfterClaim = null
+    this.enableJoin()
+  }
+
+  async claimColonyIfPending() {
+    if (!this.isClaimingColonyOnLogin) return
+    this.isClaimingColonyOnLogin = false
+
+    if (!this.gameExplorer.isInGame()) return
+
+    let idToken = await this.getFirebaseIdToken()
+    SocketUtil.emit("ClaimColony", { idToken: idToken })
+  }
+
+  async refreshMyColonies() {
+    try {
+      let result = await this.getUserRecord(this.uid)
+      if (result && !result.error) {
+        this.userData = result
+        this.gameExplorer.addMyColonies(result.saves || [])
+      }
+    } catch(e) {}
+  }
+
+  async onColonyClaimed(data) {
+    if (data && data.success) {
+      await this.refreshMyColonies()
+      let next = this.pendingAfterClaim
+      this.pendingAfterClaim = null
+      if (next) {
+        next()
+      } else {
+        this.doExitGame()
+      }
+      return
+    }
+
+    let reason = (data && data.error) ? data.error : "Your colony could not be saved to your account."
+    this.game.confirmMenu.open({
+      message: reason + " If you leave now, the colony will be deleted. Leave anyway?",
+      cancelLabel: "Stay",
+      proceedLabel: "Leave",
+      proceedCallback: this.pendingAfterClaim || this.doExitGame.bind(this)
+    })
+  }
+
+  doExitGame() {
     SocketUtil.emit("LeaveGame", {})
 
     if (this.gameConnection) {
@@ -1912,6 +2020,63 @@ class Main {
     }
   }
 
+  showGuestLeaveWarning(onProceed, onStay) {
+    this.pendingAfterClaim = onProceed
+    this.game.confirmMenu.open({
+      message: "As a non-registered user, your colony would be deleted once you leave. Create an account to save your world. Do you want to proceed?",
+      cancelLabel: "Stay",
+      proceedLabel: "Leave",
+      proceedCallback: onProceed,
+      cancelCallback: onStay,
+      closeCallback: onStay,
+      extraLabel: "Create account & Save world",
+      loginMessage: "Create an account or sign in to save your colony",
+      loginCallback: this.onGuestExitLoginClick.bind(this)
+    })
+  }
+
+  isGuestInOwnColony() {
+    let game = this.game
+    if (!game || !game.sector || !game.player) return false
+    if (!this.gameExplorer.isInGame()) return false
+    return Boolean(game.isAnonymousGame() && game.isCreatedByPlayer())
+  }
+
+  onBeforeUnloadWarnGuest(e) {
+    try {
+      if (!this.isGuestInOwnColony()) return
+
+      // show our own warning right away, so it is still there if they cancel the browser prompt
+      this.onExitGameMenuBtnClick()
+
+      e.preventDefault()
+      e.returnValue = "Your colony will be deleted if you leave."
+      return e.returnValue
+    } catch(err) {}
+  }
+
+  onReloadKeyWarnGuest(e) {
+    try {
+      let key = (e.key || "").toLowerCase()
+      let isReloadKey = key === "f5" || ((e.metaKey || e.ctrlKey) && key === "r")
+      if (!isReloadKey) return
+      if (!this.isGuestInOwnColony()) return
+
+      e.preventDefault()
+      e.stopPropagation()
+      if (this.isReloadPending) return
+      this.isReloadPending = true
+
+      // show our window first, give it a moment to draw, then do the real reload
+      // so the browser's own "reload site?" popup appears on top of it
+      this.onExitGameMenuBtnClick()
+      setTimeout(() => {
+        this.isReloadPending = false
+        window.location.reload()
+      }, 150)
+    } catch(err) {}
+  }
+
   onGoogleLoginBtnClick() {
     FirebaseClientHelper.signIn("google")
   }
@@ -1921,6 +2086,8 @@ class Main {
   }
 
   initAuthentication() {
+    window.addEventListener("beforeunload", this.onBeforeUnloadWarnGuest.bind(this))
+    window.addEventListener("keydown", this.onReloadKeyWarnGuest.bind(this), true)
     document.querySelector(".google_login_btn").addEventListener("click", this.onGoogleLoginBtnClick.bind(this), true)
     document.querySelector(".facebook_login_btn").addEventListener("click", this.onFacebookLoginBtnClick.bind(this), true)
 
@@ -2004,19 +2171,19 @@ class Main {
         }
       } else {
         this.renderLoggedInUser(this.userData.username)
+        this.claimColonyIfPending()
         let saveEntries = this.userData.saves
         let favorites   = this.userData.favorites
         this.gameExplorer.addMyColonies(saveEntries)
         this.gameExplorer.addFavoriteColonies(favorites)
 
-        if (this.isModerator()) {
-          document.body.classList.add("moderator")
-        }
       }
 
       this.onUserAuthenticated()
     } else {
       // No user is signed in.
+      this.powers = []
+      this.applyModeratorUi()
       this.showAuthContainer()
       this.hideUsernameContainer()
     }
@@ -2034,19 +2201,55 @@ class Main {
     this.receivedFriendRequests[data.uid] = data
   }
 
+  getPowers() {
+    return this.powers || []
+  }
+
+  hasPower(power) {
+    return this.getPowers().indexOf(power) !== -1
+  }
+
+  // true if the SERVER says this account has at least one mod power (replaces the old username list)
   isModerator() {
-    if (!this.userData) return false
-    let mods = ["kuroro", "BigTforLife", "superaaron"]
-    return mods.indexOf(this.userData.username) !== -1
+    return this.getPowers().length > 0
+  }
+
+  // asks the server which mod powers this login has; the buttons only follow the server's answer
+  async fetchPowers() {
+    this.powers = []
+    this.applyModeratorUi()
+
+    try {
+      let idToken = await this.getFirebaseIdToken()
+      if (!idToken) return
+
+      let url = Config[env].matchmakerUrl + "my_powers"
+      ClientHelper.httpPost(url, { idToken: idToken }, {
+        success: (result) => {
+          try {
+            let data = JSON.parse(result)
+            if (data.success && Array.isArray(data.success.powers)) {
+              this.powers = data.success.powers
+              this.applyModeratorUi()
+            }
+          } catch(e) {}
+        },
+        error: () => {}
+      })
+    } catch(e) {}
+  }
+
+  // each mod button shows only for its own power (the server still checks every action)
+  applyModeratorUi() {
+    document.body.classList.toggle("moderator", this.hasPower("banWorld"))
+    document.querySelector(".open_ban_list_btn").style.display = this.hasPower("viewBanList") ? 'block' : 'none'
+    let hasIgnorePower = this.isModerator()
+    document.querySelector(".open_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
+    document.querySelector(".main_menu .ingame_mod_menu_btn").style.display = hasIgnorePower ? 'block' : 'none'
   }
 
   async onUserAuthenticated() {
-    let isMod = this.isModerator()
-
-    if (isMod) {
-      document.querySelector(".open_ban_list_btn").style.display = 'block'
-      document.querySelector(".open_event_badges_btn").style.display = 'block'
-    }
+    this.fetchPowers()
 
     this.isUserAuthenticated = true
     if (this.isReadyToPresence()) {
@@ -2060,7 +2263,7 @@ class Main {
 
     if (!this.visitSent) {
       this.visitSent = true
-      this.sendToMatchmaker({ event: "Visit", data: {} })
+      this.sendToMatchmaker({ event: "Visit", data: this.getEntrySource() })
     }
 
     if (this.isReadyToPresence()) {

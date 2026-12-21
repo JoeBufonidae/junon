@@ -473,7 +473,9 @@
          "entityId": "id of user who dragged",
          "player": "username of player",
          "corpseType": "type of corpse",
-         "corpseId": "id of corpse"
+         "corpseId": "id of corpse",
+         "previousRow": "row where the corpse was before it was dragged",
+         "previousCol": "column where the corpse was before it was dragged"
       }
     },
     "CorpseReleased": {
@@ -1567,9 +1569,9 @@
       "parent": "Mobs.BaseMob",
       "stats": {
         "speed": 5,
-        "reload": 2000,
-        "health": 150,
-        "damage": 15,
+        "reload": 1000,
+        "health": 250,
+        "damage": 40,
         "range": 64,
         "los": 256
       },
@@ -3694,7 +3696,7 @@
       "cost": {
         "gold": 250
       },
-      "projectileBarrelLength": 2,
+      "projectileBarrelLength": 1.5,
       "stats": {
         "range": 512,
         "damage": 20,
@@ -3903,7 +3905,7 @@
         "gold": 700
       },
       "projectileBiasByY": 7,
-      "projectileBarrelLength": 3.46875,
+      "projectileBarrelLength": 3.5,
       "stats": {
         "range": 512,
         "damage": 10,
@@ -3949,7 +3951,7 @@
       "cost": {
         "gold": 900
       },
-      "projectileBarrelLength": 0.71875,
+      "projectileBarrelLength": 2,
       "stats": {
         "range": 768,
         "damage": 25,
@@ -4127,7 +4129,8 @@
       },
       "stats": {
         "range": 64,
-        "damage": 2
+        "damage": 2,
+        "reload": 250
       },
       "requirements": {
         "IronBar": 25
@@ -4344,9 +4347,9 @@
       "isAnimatable": true,
       "stats": {
         "damage": 15,
-        "range": 64,
-        "attackRadius": 64,
-        "meleeRange": 64
+        "range": 48,
+        "attackRadius": 48,
+        "meleeRange": 48
       },
       "requirements": {
         "IronBar": 50,
@@ -5729,10 +5732,9 @@
       "isLightPersistent": true,
       "lightRadius": 2,
       "requirements": {
-        "IronBar": 20,
-        "CircuitBoard": 5,
-        "Wire": 5,
-        "Glass": 5
+        "IronBar": 5,
+        "Glass": 3,
+        "Wire": 1
       },
       "stats": {
         "health": 50

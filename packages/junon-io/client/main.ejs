@@ -23,13 +23,6 @@
             <img src="/assets/images/background/discord_small_icon.png" alt="" />
         </a>
     </div>
-    <div id='username_form_container' class='modal_menu'>
-        <div id='username_form_description'>Choose a username</div>
-        <input type="text" id='username_input' class='menu_input'>
-        <button id='set_username_btn'>Submit</button>
-        <div id='username_errors'></div>
-    </div>
-
     <div class='left_sidebar' style="background-color: #00000080;">
         <div id='home_user_account_container' class='home_menu_container'>
             <div id='login_cookies'>Cookies must be enabled to Login</div>
@@ -129,7 +122,7 @@
             </div>
 
             <button class='open_ban_list_btn ui_btn'>Manage Bans</button>
-            <button class="open_event_badges_btn ui_btn" style="display:none;margin-top: 20px;background-color: #bf5036; font-family: 'cc'">Give badge</button>
+            <button class="open_mod_menu_btn ui_btn" style="display:none;margin-top: 20px;background-color: #bf5036; font-family: 'cc'">Mod menu</button>
 
         </div>
 
@@ -201,20 +194,21 @@
         </div>
     </div>
 
-    <div id="event_manager_container" class="modal_menu">
-        <div class="cancel_btn"></div>
-        <div class="menu_main_header">Give badge</div>
-        <div class="add_badge_form">
-            <p>Username</p>
-            <input type="text" id="badge_username_field">
-            <p>Badge</p>
-            <select id="badge_select" required></select>
-            <button id="badge_submit">Give badge</button>
-        </div>
-
-        <p id="event_badge_menu_info"></p>
-    </div>
     
+    <div id='mod_menu_container' class='modal_menu'>
+        <div class='cancel_btn'></div>
+        <div class='menu_main_header'>Mod menu</div>
+        <div class='mod_menu_body'>
+            <div class='mod_section'>
+                <div class='mod_section_title'>Protection</div>
+                <p class='mod_menu_hint'>Ignore mutes, kicks and world bans</p>
+                <div class='mod_switch_rows'></div>
+                <p class='mod_menu_note'>Changes reach every world within about 30 seconds.</p>
+                <p id='mod_menu_info'></p>
+            </div>
+        </div>
+    </div>
+
     <div id='ban_manager_container' class='modal_menu'>
         <div class='cancel_btn'></div>
         <div class='menu_main_header'>Ban List</div>
@@ -242,6 +236,8 @@
                 <input type="text" class='black_input'>
             </div>
             <button class='global_ban_btn ui_btn'>Ban</button>
+            <button class='global_ban_save_btn ui_btn' style='display:none'>Save changes</button>
+            <button class='global_ban_cancel_edit_btn ui_btn' style='display:none'>Cancel edit</button>
         </div>
     </div>
 
@@ -267,6 +263,7 @@
 
         <div class='resume_menu_btn main_menu_btn'><%= t('Resume') %></div>
         <div class='settings_menu_btn main_menu_btn'><%= t('Settings') %></div>
+        <div class='ingame_mod_menu_btn main_menu_btn' style='display:none'>Mod menu</div>
         <div class='exit_game_menu_btn main_menu_btn'><%= t('Exit Game') %></div>
     </div>
 
@@ -445,11 +442,29 @@
 </div>
 
 
+    <div id='username_form_container' class='modal_menu'>
+        <div id='username_form_description'>Choose a username</div>
+        <input type="text" id='username_input' class='menu_input'>
+        <button id='set_username_btn'>Submit</button>
+        <div id='username_errors'></div>
+    </div>
+
 <div id='confirm_menu' class='modal_menu'>
     <div class='cancel_btn'></div>
     <div class='confirm_message'></div>
+    <button class='confirm_extra_btn ui_btn' style='display:none'></button>
     <button class='confirm_cancel_btn ui_btn'><%= t('No') %></button>
     <button class='confirm_ok_btn ui_btn'><%= t('Yes') %></button>
+    <div class='confirm_login_options' style='display:none'>
+        <div class='google_login_btn confirm_google_btn'>
+            <img src="/assets/images/google_white_icon.png">
+            <span class='login_btn_label'>Signin with Google</span>
+        </div>
+        <div class='facebook_login_btn confirm_facebook_btn'>
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/facebook.svg">
+            <span class='login_btn_label'>Signin with Facebook</span>
+        </div>
+    </div>
 </div>
 
 <div id='import_sector_menu' class='modal_menu'>
@@ -662,6 +677,7 @@
         <div id='server_memory'><span>server memory </span><span class='value'></span></div>
         <div id='upstream'><span>upstream </span><span class='value'></span></div>
         <div id='ping'><span>ping </span><span class='value'></span></div>
+        <div id='fps'><span>fps </span><span class='value'></span></div>
     </div>
 
     <div id="leaderboard_menu">
@@ -1343,6 +1359,15 @@
             <div class='location_day_count'>
                 <label><%= t('ColonyDay') %>:</label>
                 <div class='colony_day_count'></div>
+            </div>
+            <div class='last_online'>
+                <label>Last online:</label>
+                <div class='last_online_value'></div>
+            </div>
+            <div class='playtime'>
+                <label>Playtime:</label>
+                <div class='playtime_value'></div>
+                <span class='playtime_help' tabindex='0'>(?)<span class='playtime_tip'></span></span>
             </div>
             <div class='owned_colonies'>
                 <label>Colonies:</label>

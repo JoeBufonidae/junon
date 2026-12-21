@@ -4,6 +4,7 @@ const Protocol = require('../../common/util/protocol')
 const FirebaseAdminHelper = require("../util/firebase_admin_helper")
 const BadWordsFilter = require("../util/bad_words_filter")
 const SectorBanModel = require("junon-common/db/sector_ban")
+const SectorModel = require("junon-common/db/sector")
 class RemoteEventHandler {
   constructor(server) {
     this.server = server
@@ -63,6 +64,9 @@ class RemoteEventHandler {
     } else if (data.action === 'editSetting') {
       if (player.isSectorOwner()) {
         player.sector.editSetting(data.key, data.value)
+      } else if (player.isGameDev()) {
+        // game devs can change settings in any world, ignoring the game-mode limits
+        player.sector.editSetting(data.key, data.value, { ignoreGameModeLimits: true })
       }
     } else if (data.action === 'disablePvP') {
       if (player.isAdmin()) {
@@ -100,6 +104,7 @@ class RemoteEventHandler {
       socket.screenWidth = data.screenWidth
       socket.screenHeight = data.screenWidth
       socket.sessionId    = data.sessionId
+      if (typeof data.anonId === "string") socket.anonId = data.anonId.slice(0, 40)
       if (data.sectorId) {
         let game
         if (data.sectorId === 'test_bot') {
@@ -197,7 +202,7 @@ class RemoteEventHandler {
     player.respawnIfReady()
     this.getSocketUtil().emit(socket, "Respawn", {})
   }
-  onResumeGame(player, data, socket) {
+  async onResumeGame(player, data, socket) {
     socket.screenWidth = data.screenWidth
     socket.screenHeight = data.screenHeight
     socket.sessionId = data.sessionId
@@ -209,6 +214,10 @@ class RemoteEventHandler {
     }
     if (!game.isReady()) {
       this.getSocketUtil().emit(socket, "CantJoin", { message: "Game is not ready yet. Try again in a few seconds." })
+      return
+    }
+    if (await game.isLockedOut(data)) {
+      this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been locked." })
       return
     }
     if (game.hasPlayerAlreadyJoined({ sessionId: socket.sessionId })) return
@@ -290,7 +299,7 @@ class RemoteEventHandler {
       team.kick(data.memberId, player)
     } else if (data.action === 'ban') {
       if (!team) return
-      team.ban(data.memberId, player)
+      await team.ban(data.memberId, player)
     } else if (data.action === 'unban') {
       player.getTeam().unban(data.banId, player)
     } else if (data.action === 'role') {
@@ -375,6 +384,13 @@ class RemoteEventHandler {
           player.showError("Permission Denied", { isWarning: true })
         }
 
+      } else if (building.constructor.name === "RailStop") {
+        if (player.hasMemberPrivilege() || player.getRole().isAllowedTo("ChangeRoles")) {
+          let maxLength = building.getMaxContentLength()
+          building.setBuildingContent(data.content.slice(0, maxLength), player)
+        } else {
+          player.showError("Permission Denied", { isWarning: true })
+        }
       } else {
         if (player.hasMemberPrivilege()) {
           let maxLength = building.getMaxContentLength()
@@ -448,7 +464,10 @@ class RemoteEventHandler {
     let team = player.game.teams[data.teamId]
     if (!team) return
     if (!team.hasMember(player)) return
-    if (!player.isAdmin()) return
+    if (!player.isSectorOwner() && !team.isLeader(player)) {
+      player.showError("Only the team leader or server owner can create or edit roles", { isWarning: true })
+      return
+    }
     if (!data.hasOwnProperty("roleId")) {
       if (team.isMaxRoleCountReached()) {
         player.showError("Max Roles Reached")
@@ -479,8 +498,11 @@ class RemoteEventHandler {
   onEditTeam(player, data, socket) {
     let team = player.game.teams[data.id]
     if (!team) return
-    if (!team.hasMember(player)) return
-    if (!player.canEditTeam() && !player.isSectorOwner()) return
+    // game devs can rename a world (its owner's team) in any world, and change nothing else there
+    let isStaffRename = player.isGameDev() && team.isSectorOwner()
+    if (!team.hasMember(player) && !isStaffRename) return
+    let canEdit = player.canEditTeam() || player.isSectorOwner()
+    if (!canEdit && !isStaffRename) return
     if (data.hasOwnProperty("name")) {
       let maxNameLength = 40
       let name = data.name.slice(0, maxNameLength)
@@ -495,11 +517,13 @@ class RemoteEventHandler {
         team.setName(name)
       }
     }
-    if (data.hasOwnProperty("isPrivate")) {
-      team.setPrivate(data.isPrivate)
-    }
-    if (data.hasOwnProperty("permission")) {
-      team.editPermission(data.permission, data.roleId, data.isEnabled)
+    if (canEdit) {
+      if (data.hasOwnProperty("isPrivate")) {
+        team.setPrivate(data.isPrivate)
+      }
+      if (data.hasOwnProperty("permission")) {
+        team.editPermission(data.permission, data.roleId, data.isEnabled)
+      }
     }
   }
   onTeleportRequest(player, data, socket) {
@@ -536,6 +560,63 @@ class RemoteEventHandler {
       player.sector.findNewTeamSpawn([player])
     }
   }
+  async onClaimColony(player, data, socket) {
+    if (player.isClaimingColony) return
+    player.isClaimingColony = true
+
+    const reply = (success, error) => {
+      this.getSocketUtil().emit(socket, "ColonyClaimed", { success: success, error: error || "" })
+    }
+
+    try {
+      const game = player.game
+
+      if (player.isLoggedIn() || !game.isCreatedByAnonynmous() || !player.isSectorOwner() || game.isTutorial || game.isMiniGame()) {
+        reply(false, "This colony can't be saved to an account.")
+        return
+      }
+
+      if (!data || !data.idToken) {
+        reply(false, "Login could not be verified.")
+        return
+      }
+
+      const verified = await FirebaseAdminHelper.verifyIdToken(data.idToken)
+      const newUid = (verified && verified.uid) ? verified.uid : verified
+      if (!newUid || typeof newUid !== "string") {
+        reply(false, "Login could not be verified.")
+        return
+      }
+
+      const colonyCount = await SectorModel.count({ where: { creatorUid: newUid } })
+      if (colonyCount >= 20) {
+        reply(false, "Max Colony limit reached. Please delete your old colonies to create more space.")
+        return
+      }
+
+      const oldUid = player.getUid()
+      await SectorModel.update({ creatorUid: newUid }, { where: { uid: game.getSectorUid() } })
+
+      game.setCreatorUid(newUid)
+      player.uid = newUid
+      player.isAuthenticated = true
+
+      const team = player.getTeam()
+      if (team) {
+        if (team.creatorUid === oldUid) team.creatorUid = newUid
+        if (team.leaderUid === oldUid) team.leaderUid = newUid
+      }
+
+      LOG.info("[onClaimColony] colony " + game.getSectorUid() + " moved from " + oldUid + " to " + newUid)
+      reply(true)
+    } catch (e) {
+      LOG.error("[onClaimColony] " + (e && e.message))
+      reply(false, "Unable to save your colony to your account.")
+    } finally {
+      player.isClaimingColony = false
+    }
+  }
+
   onLeaveGame(player, data, socket) {
     let duration = player.getSessionDuration()
     LOG.info(player.name + " left game. session duration: " + Helper.stringifyTimeShort(duration))

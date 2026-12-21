@@ -115,6 +115,9 @@ class Stat extends BaseCommand {
       }
       this.sector.setCustomEntityStat(entity.id, stat)
       if (entity.isPlayer()) {
+        if (entity.health > stat.health) {
+          entity.setHealth(stat.health) // keep current health within the new max so clients do not clamp it and show a fake damage effect
+        }
         entity.setViewDistance(stat.fovRange)
         entity.emitSocket("SetZoom", {
           level: entity.zoomLevel || 1,
@@ -164,7 +167,7 @@ class Stat extends BaseCommand {
     } else if (key === 'speed') {
       return "[1-50]"
     } else if (key === 'reload') {
-      return "[100-10000]"
+      return "[100-100000]"
     } else if (key === 'range') {
       return "[1-4096]"
     } else if (key === 'capacity') {
@@ -194,7 +197,7 @@ class Stat extends BaseCommand {
       case 'range':
         return parseInt(value) >= 1 && parseInt(value) <= 4096
       case 'reload':
-        return parseInt(value) >= 100 && parseInt(value) <= 10000
+        return parseInt(value) >= 100 && parseInt(value) <= 100000
       case 'capacity':
         return parseInt(value) >= 1 && parseInt(value) <= 10000
       case 'usage':

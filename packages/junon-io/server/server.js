@@ -37,6 +37,7 @@ const User = require("junon-common/db/user")
 const IpBan = require("junon-common/db/ip_ban")
 const Favorite = require("junon-common/db/favorite")
 const sequelize = require("junon-common/db/sequelize")
+const PrivilegeSwitchLoader = require("junon-common/privilege_switch_loader")
 const Item = require("./entities/item")
 const base64id = require('base64id')
 
@@ -184,6 +185,9 @@ class Server {
     this.determineDebugPort()
 
     await this.initConstants()
+
+    // loads the ignore-mutes/kicks/bans switches (a database error never stops the server)
+    await PrivilegeSwitchLoader.startRefreshing()
 
     this.assignServerIp()
     await this.allocatePort()
@@ -547,7 +551,8 @@ class Server {
 
   async getUidFromRequest(idToken, uid) {
     if (env === 'test') return uid
-    if (env !== 'development' && !idToken) return uid
+    // without a token the sent uid is unproven, so it must never be a privileged account
+    if (env !== 'development' && !idToken) return require('junon-common/privileges').isPrivileged(uid) ? null : uid
     return await FirebaseAdminHelper.verifyIdToken(idToken)
   }
 
@@ -583,10 +588,12 @@ class Server {
     }
 
     LOG.info("Creating game for " + sectorId)
+    let loadStartedAt = Date.now()
 
     Profiler.start("createGame - game.init")
     await game.init(options)
     Profiler.stop("createGame - game.init")
+    LOG.info("World loaded: " + sectorId + " in " + ((Date.now() - loadStartedAt) / 1000).toFixed(1) + " s")
 
     if (!game.sector) {
       return { error: "Error in game create" }
@@ -777,9 +784,9 @@ class Server {
 
     this.forEachGame((game) => {
       game.forEachPlayer((player) => {
-        if (player.getRemoteAddress() === ipAddress ||
-            player.getUid() === uid ||
-            player.getName() === username) {
+        if ((ipAddress && player.getRemoteAddress() === ipAddress) ||
+            (uid && player.getUid() === uid) ||
+            (username && player.getName() === username)) {
           players.push(player)
         }
       })
@@ -931,10 +938,44 @@ class Server {
     }
   }
 
+  async onCloseLockedWorld(data) {
+    let game = this.games[data.sectorUid]
+    if (!game) return
+
+    // tell everyone inside why they are being sent home, before the world closes
+    try {
+      let who = data.lockedBy || "a moderator"
+      let why = data.reason || "no reason given"
+      let message = "This world was locked by " + who + ". Reason: " + why
+      game.forEachPlayer((player) => {
+        game.getSocketUtil().emit(player.getSocket(), "PlayerKick", { message: message })
+      })
+    } catch(e) {
+      LOG.error("could not tell players about the locked world " + data.sectorUid + ": " + e.message)
+    }
+
+    try {
+      await game.prepareRemove()
+    } catch(e) {
+      LOG.error("could not save locked world " + data.sectorUid + ": " + e.message)
+      await game.remove()
+    }
+  }
+
+  async onDeleteWorld(data) {
+    let game = this.games[data.sectorUid]
+    if (!game) return
+
+    // stops the normal closing code from saving the world again
+    game.isPreparingRemoval = true
+    if (game.isSaving) await game.waitUntilSavingFinished()
+    await game.deleteForever()
+  }
+
   async onKickPlayer(data) {
     let players = await this.getPlayersBy({ ipAddress: data.ip, username: data.username })
     let player = players[0]
-    player.kick()
+    if (player) player.kick()
   }
 
   removePlayerLegacy(data) {
@@ -1065,6 +1106,12 @@ class Server {
           break
         case "BanWorldAndOwner":
           this.onBanWorldAndOwner(data)
+          break
+        case "CloseLockedWorld":
+          this.onCloseLockedWorld(data)
+          break
+        case "DeleteWorld":
+          this.onDeleteWorld(data)
           break
         case "KickPlayer":
           this.onKickPlayer(data)

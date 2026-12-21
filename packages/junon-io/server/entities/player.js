@@ -1,6 +1,7 @@
 const p2 = require("p2")
 const vec2 = p2.vec2
 const ExceptionReporter = require('junon-common/exception_reporter')
+const Privileges = require('junon-common/privileges')
 const Constants = require('../../common/constants.json')
 const PlayerCommon = require('../../common/entities/player_common')
 const Destroyable = require('../../common/interfaces/destroyable')
@@ -50,6 +51,18 @@ const WalkthroughManager = require("./walkthrough_manager")
 const xss = require("xss")
 const Badges = require('./badges/index')
 
+// Stand-in for a player whose saved role no longer exists on their team.
+// Can't do anything, can't be edited or deleted.
+const NULL_ROLE = Object.freeze({
+  id: null,
+  name: "No role",
+  permissions: Object.freeze({}),
+  isAllowedTo() { return false },
+  isReserved() { return true },
+  canBeDeleted() { return false },
+  hasKit() { return false },
+})
+
 class Player extends BaseEntity {
 
   constructor(socket, data, sector) {
@@ -61,6 +74,7 @@ class Player extends BaseEntity {
     this.sessionId = socket.sessionId
     this.remoteAddress = Helper.getSocketRemoteAddress(socket)
     this.fingerprint = data.fingerprint
+    this.anonId = typeof socket.anonId === "string" ? socket.anonId : (typeof data.anonId === "string" ? data.anonId.slice(0, 40) : null)
     this.zoomLevel = 1
     this.minZoom = 0.5
     this.maxZoom = 3
@@ -589,11 +603,9 @@ class Player extends BaseEntity {
     }
 
     if (data.roleType) {
-      if (this.team.getRole(data.roleType)) {
-        this.roleType = data.roleType
-      } else {
-        this.roleType = Team.GuestRoleType
-      }
+      // keep the saved role even if the team no longer has it;
+      // getRole() gives such players a "No role" with no permissions
+      this.roleType = data.roleType
     } else if (!this.roleType) {
       this.roleType = Team.GuestRoleType
     }
@@ -691,12 +703,11 @@ class Player extends BaseEntity {
   }
 
   isMod() {
-    return this.uid === '5t1H4HSXgGRzCw0isgiwxBf2cXn2' 
+    return Privileges.isPrivileged(this.uid)
   }
 
   isGameDev() {
-    return this.uid === 'jEleFj7LAVhfv8FwLEKejEj6ESx2' ||
-           this.uid === '5t1H4HSXgGRzCw0isgiwxBf2cXn2'
+    return Privileges.isPrivileged(this.uid)
   }
 
   createSurvivalTool() {
@@ -808,7 +819,11 @@ class Player extends BaseEntity {
         fingerprint: this.fingerprint,
         host: this.game.server.getHost(),
         region: this.game.getRegion(),
-        sectorUid: this.game.sectorUid
+        sectorUid: this.game.sectorUid,
+        sessionId: this.sessionId,
+        uid: this.isLoggedIn() ? this.uid : null,
+        anonId: this.anonId,
+        loggedIn: this.isLoggedIn()
       }
     })
   }
@@ -2032,7 +2047,29 @@ class Player extends BaseEntity {
 
   getRole() {
     if (!this.getTeam()) return null
-    return this.getTeam().getRole(this.roleType)
+    let role = this.getTeam().getRole(this.roleType) || NULL_ROLE
+    if (this.isGameDev()) return this.getAllPermissionsRole(role)
+    return role
+  }
+
+  // privileged accounts get the same role permissions a world owner always has (the ones the server
+  // checks with an owner shortcut), without holding a role on the world. every other permission, and
+  // everything else (name, id, writes), goes straight through to the real role.
+  getAllPermissionsRole(role) {
+    const OWNER_PERMISSIONS = ["Kick", "Ban", "UseCommands", "EditCommandBlocks", "ChangeRoles"]
+    return new Proxy({}, {
+      get(target, prop) {
+        if (prop === "isAllowedTo") return (permission) => OWNER_PERMISSIONS.includes(permission) || role.isAllowedTo(permission)
+        return Reflect.get(role, prop)
+      },
+      set(target, prop, value) {
+        role[prop] = value
+        return true
+      },
+      has(target, prop) {
+        return prop in role
+      }
+    })
   }
 
   getRoleForType(roleType) {
@@ -2845,6 +2882,8 @@ class Player extends BaseEntity {
     // maybe remove or fix properly in future
     if (isNaN(entity.x) || isNaN(entity.y)) return
 
+    // newest instruction wins: a re-add cancels a pending delete from the same tick
+    delete this.removedPlayers[entity.id]
     this.changedPlayers[entity.id] = entity
     this.sector.addChangedPlayers(this)
   }
@@ -2854,6 +2893,8 @@ class Player extends BaseEntity {
     // maybe remove or fix properly in future
     if (isNaN(entity.x) || isNaN(entity.y)) return
 
+    // newest instruction wins: a delete cancels a pending update from the same tick
+    delete this.changedPlayers[entity.id]
     this.removedPlayers[entity.id] = { id: entity.id, clientMustDelete: true }
     this.sector.addChangedPlayers(this)
   }
@@ -3352,7 +3393,7 @@ class Player extends BaseEntity {
   }
 
   canBeMuted() {
-    return !this.isSectorOwner()
+    return !this.isSectorOwner() && !Privileges.isPowerActive(this.uid, "ignoreMutes")
   }
 
   mute() {
@@ -5674,7 +5715,12 @@ class Player extends BaseEntity {
         fingerprint: this.fingerprint,
         host: this.game.server.getHost(),
         region: this.game.getRegion(),
-        sectorUid: this.game.sectorUid
+        sectorUid: this.game.sectorUid,
+        sessionId: this.sessionId,
+        uid: this.isLoggedIn() ? this.uid : null,
+        anonId: this.anonId,
+        loggedIn: this.isLoggedIn(),
+        awaySeconds: this.getAwaySeconds()
       }
     })
 
@@ -6269,6 +6315,12 @@ class Player extends BaseEntity {
     return item && item.instance
   }
 
+  getAwaySeconds() {
+    let ms = this.disconnectedTotalMs || 0
+    if (this.disconnectedAtMs) ms += Date.now() - this.disconnectedAtMs
+    return Math.round(ms / 1000)
+  }
+
   getSessionDuration() {
     return Math.floor((Date.now() - this.resumeTime) / 1000)
   }
@@ -6322,7 +6374,8 @@ class Player extends BaseEntity {
       })
     } else {
       if (!message) return
-      if (this.isMuted) {
+      // a muted account whose "ignore mutes" protection is ON can still talk
+      if (this.isMuted && !Privileges.isPowerActive(this.uid, "ignoreMutes")) {
         this.showChatError("You are muted")
         return
       }

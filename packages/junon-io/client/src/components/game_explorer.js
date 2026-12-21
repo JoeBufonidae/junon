@@ -621,12 +621,6 @@ class GameExplorer {
         return  
       }
 
-      if (event.target.closest(".ban_world_btn")) {
-        let teamEntry = this.teamEntries[teamEntryRow.dataset.key]
-        this.banWorld(teamEntry.data.host, teamEntry.data.sectorId, teamEntry.data.creatorUid)
-        return  
-      }
-
       if (event.target.closest(".export_world_btn")) {
         this.exportWorld(teamEntryRow)
         return  
@@ -637,21 +631,8 @@ class GameExplorer {
         return  
       }
 
-      if (this.isInGame() && 
-          this.main.game.isAnonymousGame() &&
-          this.main.game.isCreatedByPlayer()) {
-        this.main.game.confirmMenu.open({
-          message: i18n.t('ColonyLeaveConfirmMessage'),
-          proceedCallback: this.visitTeamEntry.bind(this, teamEntryRow)
-        })
-      } else {
-        this.visitTeamEntry(teamEntryRow)
-      }
+      this.visitTeamEntry(teamEntryRow)
     }
-  }
-
-  async banWorld(host, sectorUid, creatorUid) {
-    this.main.banManager.banWorld(host, sectorUid, creatorUid)
   }
 
   async exportWorld(teamEntryRow) {
@@ -921,16 +902,7 @@ class GameExplorer {
     let teamEntry = new TeamEntry(this, data, isTopColony)
     this.selectedEntry = teamEntry
 
-    if (this.isInGame() && 
-        this.main.game.isAnonymousGame() &&
-        this.main.game.isCreatedByPlayer()) {
-      this.main.game.confirmMenu.open({
-        message: i18n.t('ColonyLeaveConfirmMessage'),
-        proceedCallback: this.onJoinGameBtnClick.bind(this)
-      })
-    } else {
-      this.onJoinGameBtnClick()
-    }
+    this.onJoinGameBtnClick()
 
   }
 

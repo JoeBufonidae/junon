@@ -25,6 +25,11 @@ class Mute extends BaseCommand {
         player.mute()
         player.showChatError("You have been muted")
         caller.showChatSuccess(player.getName() + " has been muted")
+      } else {
+        caller.showChatError("unable to mute " + player.getName())
+        if (!player.isSectorOwner() && require("junon-common/privileges").isPowerActive(player.uid, "ignoreMutes")) {
+          player.showChatError(caller.getName() + " tried to mute you, but Ignore mutes blocked it")
+        }
       }
     })    
   }

@@ -5,6 +5,22 @@ const Constants = require('../../common/constants')
 const FirebaseAdminHelper = require("../util/firebase_admin_helper")
 const EventBus = require('eventbusjs')
 const SectorModel = require("junon-common/db/sector")
+const BannedWorld = require("junon-common/db/banned_world")
+const BannedWorldService = require("junon-common/banned_world_service")
+
+// two ban requests for the same person in the same world must take turns, otherwise both can pass the
+// "already banned?" check before either one saves, and the ban list gets two rows
+const banQueue = new Map()
+async function withBanLock(key, task) {
+  const previous = banQueue.get(key) || Promise.resolve()
+  const run = previous.catch(() => {}).then(task)
+  banQueue.set(key, run)
+  try {
+    return await run
+  } finally {
+    if (banQueue.get(key) === run) banQueue.delete(key)
+  }
+}
 const SectorBanModel = require("junon-common/db/sector_ban")
 const Role = require("./role")
 
@@ -184,7 +200,7 @@ class Team extends BaseTransientEntity {
 
   applyData(data) {
     this.ip = this.game.server.getHost()
-    this.setName(data.name)
+    this.setName(data.name, { isInitial: true })
     this.joinable = !!data.joinable
     this.dayCount = data.dayCount || 1
 
@@ -254,6 +270,22 @@ class Team extends BaseTransientEntity {
   setCreator(player) {
     this.creatorUid = player.getUid()
     this.creatorName = player.getName()
+    this.matchWorldName()
+  }
+
+  // the owner team's name IS the world's name, so a world that was never named shows its default name
+  // ("Sector <id>") everywhere instead of the owner's own name. Sets the name directly: no database write.
+  matchWorldName() {
+    try {
+      if (!this.isSectorOwner()) return
+      if (this.game.isPvP() || this.game.isMiniGame() || this.game.isTutorial) return
+      let ownerTeam = this.game.getCreatorTeam()
+      if (ownerTeam && ownerTeam !== this) return
+      let worldName = (this.sector && this.sector.getName && this.sector.getName()) || this.game.sectorName
+      if (worldName && this.name !== worldName) this.name = worldName
+    } catch(e) {
+      LOG.error("could not match the team name to the world name: " + e.message)
+    }
   }
 
   getRandomRoom() {
@@ -552,10 +584,10 @@ class Team extends BaseTransientEntity {
     return this.joinable
   }
 
-  setName(name) {
+  setName(name, options = {}) {
     this.name = this.getNormalizedName(name)
     this.onTeamChanged()
-    this.onTeamNameChanged()
+    this.onTeamNameChanged(options)
   }
 
   getNormalizedName(name) {
@@ -569,6 +601,20 @@ class Team extends BaseTransientEntity {
   async setPrivate(isPrivate) {
     if (this.game.isPvP()) return
     if (this.game.isMiniGame()) return
+
+    // a locked world cannot be made public
+    if (!isPrivate) {
+      try {
+        if (await BannedWorldService.getLock({ BannedWorld: BannedWorld }, this.game.getSectorUid())) {
+          this.onTeamChanged()
+          return
+        }
+      } catch(e) {
+        LOG.error("could not check world lock: " + e.message)
+        this.onTeamChanged()
+        return
+      }
+    }
 
     this.isPrivate = isPrivate
     this.onTeamChanged()
@@ -629,13 +675,14 @@ class Team extends BaseTransientEntity {
     }
   }
 
-  async onTeamNameChanged() {
+  async onTeamNameChanged(options = {}) {
     if (this.game.sectorModel &&
         this.game.sectorModel.name === this.name) {
       return
     }
 
-    if (this.shouldTeamNameChangeSectorName()) {
+    // only a real rename (pencil, /team rename) changes the world's name; loading a saved team never does
+    if (!options.isInitial && this.shouldTeamNameChangeSectorName()) {
       await this.updateDatabaseSectorName()
       this.sector.setName(this.name)
     }
@@ -659,6 +706,8 @@ class Team extends BaseTransientEntity {
 
     if (sectorModel) {
       await sectorModel.update({ name: this.name })
+      // the world keeps its own copy of the database row: keep it current so renaming back to an earlier name still saves
+      if (this.game.sectorModel) this.game.sectorModel.name = this.name
     }
   }
 
@@ -685,7 +734,13 @@ class Team extends BaseTransientEntity {
     }
   }
 
+  // true if this person is a privileged account whose "ignore" switch is on (mutes, kicks and bans cannot touch them)
+  hasIgnorePower(member, power) {
+    return !!member && require("junon-common/privileges").isPowerActive(member.uid, power)
+  }
+
   canKick(user, member) {
+    if (this.hasIgnorePower(member, "ignoreKicks")) return false
     if (user.isSectorOwner()) return true
     if (member.isSectorOwner()) return false
 
@@ -693,15 +748,18 @@ class Team extends BaseTransientEntity {
   }
 
   canBan(user, member) {
+    // the world owner can never be banned from their own world (even by a game dev)
+    if (member.isSectorOwner()) return false
+    if (this.hasIgnorePower(member, "ignoreBans")) return false
     if (user.isGameDev()) return true
     if (user.isSectorOwner()) return true
-    if (member.isSectorOwner()) return false
 
     return user.getRole() && user.getRole().isAllowedTo("Ban")
   }
 
   isAllowedToUnban(user) {
     if (user.isSectorOwner()) return true
+    if (user.isGameDev()) return true
 
     return user.getRole() && user.getRole().isAllowedTo("Ban")
   }
@@ -711,6 +769,9 @@ class Team extends BaseTransientEntity {
     if (!member) return
 
     if (!this.canKick(user, member)) {
+      if (this.hasIgnorePower(member, "ignoreKicks")) {
+        member.showChatError(user.name + " tried to kick you, but Ignore kicks blocked it")
+      }
       user.showError("Permission Denied")
       return
     }
@@ -743,13 +804,35 @@ class Team extends BaseTransientEntity {
     return true
   }
 
-  banOfflineMember(user, member) {
-    if (!user.isSectorOwner()) return
+  // can this user ban someone who has left the world? same rules as an online ban; the world owner is always safe
+  canBanOffline(user, member) {
+    if (member.uid && member.uid === this.game.creatorUid) return false
+    if (this.hasIgnorePower(member, "ignoreBans")) return false
+    if (user.isGameDev()) return true
+    if (user.isSectorOwner()) return true
 
-    this.banInDatabase(member)
+    return !!(user.getRole() && user.getRole().isAllowedTo("Ban"))
   }
 
-  ban(memberId, user) {
+  // bans a past member (saved player data, no socket). Waits for the save; true if saved, false if not allowed or it failed
+  async banOfflineMember(user, member, options = {}) {
+    if (this.game.isMiniGame()) return false
+    if (!this.canBanOffline(user, member)) return false
+
+    try {
+      await this.banInDatabase(member, this.getBanDetails(user, options))
+    } catch (e) {
+      LOG.error("[" + this.game.getSectorUid() + "] unable to save ban for " + member.name + ": " + e.message)
+      return false
+    }
+
+    let actor = [user.name, user.getRemoteAddress()].join("-")
+    LOG.info("[" + this.game.getSectorUid() + "] " + actor + " [banned offline member] " + member.name)
+
+    return true
+  }
+
+  async ban(memberId, user, options = {}) {
     if (this.game.isMiniGame()) return
 
     let member = this.members[memberId]
@@ -758,15 +841,28 @@ class Team extends BaseTransientEntity {
     }
 
     if (!this.canBan(user, member)) {
+      if (!member.isSectorOwner() && this.hasIgnorePower(member, "ignoreBans")) {
+        member.showChatError(user.name + " tried to ban you, but Ignore bans blocked it")
+      }
       user.showError("Permission Denied")
       return
     }
 
-    this.removeMember(member)
-    this.getSocketUtil().emit(member.getSocket(), "PlayerKick", { isBan: true })
+    // save the ban first. if saving fails, tell the banner and do not kick
+    try {
+      await this.banInDatabase(member, this.getBanDetails(user, options))
+    } catch (e) {
+      LOG.error("[" + this.game.getSectorUid() + "] unable to save ban for " + member.name + ": " + e.message)
+      user.showError("Unable to save the ban. Please try again.")
+      return false
+    }
 
-    member.kick()
-    this.banInDatabase(member)
+    // the player may have left while the ban was being saved
+    if (this.members[memberId] === member) {
+      this.removeMember(member)
+      this.getSocketUtil().emit(member.getSocket(), "PlayerKick", { isBan: true })
+      member.kick()
+    }
 
     let actor = [user.name, user.getRemoteAddress()].join("-")
     LOG.info("[" + this.game.getSectorUid() + "] " + actor + " [banned] " + member.name)
@@ -778,18 +874,30 @@ class Team extends BaseTransientEntity {
     if (this.game.isMiniGame()) return
     if (this.game.isPvP()) return
 
-    if (!this.isAllowedToUnban(banner)) return
+    if (!this.isAllowedToUnban(banner)) return false
 
     let result = await this.unbanInDatabase(this.sector, banId)
-    if (!result) return
+    if (!result) return false
 
     delete this.ipBlacklist[result.ip]
 
     let actor = [banner.name, banner.getRemoteAddress()].join("-")
     LOG.info("[" + this.game.getSectorUid() + "] " + actor  + " [unbanned] " + result.username)
+
+    return true
   }
 
-  async banInDatabase(member) {
+  // cleans up the optional ban details: reason (text), days (whole number, empty = permanent) and who banned
+  getBanDetails(user, options = {}) {
+    let details = {}
+    if (user && user.name) details.bannedBy = String(user.name).slice(0, 255)
+    if (options.reason) details.reason = String(options.reason).trim().slice(0, 255)
+    let days = Math.floor(Number(options.days))
+    if (Number.isFinite(days) && days >= 1) details.dayCount = Math.min(days, 36500)
+    return details
+  }
+
+  async banInDatabase(member, details = {}) {
     let isOfflineMember = typeof member.getRemoteAddress !== 'function'
     let attrs
 
@@ -811,9 +919,55 @@ class Team extends BaseTransientEntity {
       }
     }
 
+    // a ban needs something to match on later: an account id (logged in) or an ip (guest)
+    if (!attrs.userUid && !attrs.ip) {
+      throw new Error("no account id or ip to ban")
+    }
 
-    await SectorBanModel.createOne(attrs)
-    this.sector.fetchSectorBans()
+    if (details.reason) attrs.reason = details.reason
+    if (details.dayCount) attrs.dayCount = details.dayCount
+    if (details.bannedBy) attrs.bannedBy = details.bannedBy
+
+    // already banned from this world? then don't add a second row.
+    // taking turns per person and world, so two requests at once cannot both add a row
+    const lockKey = JSON.stringify(this.getSectorBanMatch(attrs))
+    await withBanLock(lockKey, async () => {
+      let existing = await SectorBanModel.findOne({ where: this.getSectorBanMatch(attrs) })
+      if (existing && this.isBanExpired(existing)) {
+        // the old ban ran out: clear it so the new ban starts fresh
+        await SectorBanModel.destroy({ where: this.getSectorBanMatch(attrs) })
+        existing = null
+      }
+      if (!existing) {
+        await SectorBanModel.createOne(attrs)
+      }
+    })
+
+    try {
+      await this.sector.fetchSectorBans()
+    } catch (e) {
+      LOG.error("unable to refresh sector bans: " + e.message)
+    }
+
+    return true
+  }
+
+  // a ban with a number of days runs out that many days after it was created; no days = permanent
+  isBanExpired(ban) {
+    if (!ban || !ban.dayCount || !ban.createdAt) return false
+    return new Date(ban.createdAt).getTime() + ban.dayCount * 24 * 60 * 60 * 1000 < Date.now()
+  }
+
+  // how we recognise "the same person" in this world's ban list:
+  // by account id if they have one, otherwise by ip
+  getSectorBanMatch(attrs) {
+    let match = { sectorUid: attrs.sectorUid }
+    if (attrs.userUid) {
+      match.userUid = attrs.userUid
+    } else {
+      match.ip = attrs.ip
+    }
+    return match
   }
 
   async unbanInDatabase(sector, banId) {
@@ -824,15 +978,26 @@ class Team extends BaseTransientEntity {
       }
     })
 
-    if (sectorBan) {
-      let ip = sectorBan.ip
-      let username = sectorBan.username
-      await sectorBan.destroy()
-      sector.fetchSectorBans()
-      return { ip: ip, username: username }
+    if (!sectorBan) return false
+
+    let ip = sectorBan.ip
+    let username = sectorBan.username
+
+    // remove every ban row for this person in this world
+    // (older versions could create duplicates)
+    let match = { sectorUid: sector.getUid() }
+    if (sectorBan.userUid) {
+      match.userUid = sectorBan.userUid
+    } else if (sectorBan.ip) {
+      match.ip = sectorBan.ip
+    } else {
+      match.id = sectorBan.id
     }
 
-    return false
+    await SectorBanModel.destroy({ where: match })
+    await sector.fetchSectorBans()
+
+    return { ip: ip, username: username }
   }
 
   setRole(memberId, roleType, user) {
@@ -850,6 +1015,26 @@ class Team extends BaseTransientEntity {
 
     let offlineMember = this.offlineMembers[memberId]
     let onlineMember = this.members[memberId]
+
+    let targetMember = offlineMember || onlineMember
+    if (targetMember && targetMember.uid === this.game.creatorUid) {
+      user.showError("Cannot change server owner role", { isWarning: true })
+      return
+    }
+
+    if (!user.isSectorOwner() && !this.isLeader(user)) {
+      let targetRole = onlineMember ? onlineMember.getRole() : (offlineMember && this.getRole(offlineMember.roleType))
+      if (targetRole && targetRole.isAllowedTo("ChangeRoles")) {
+        user.showError("Only the server owner can change this player's role", { isWarning: true })
+        return
+      }
+
+      let newRole = this.getRole(roleType)
+      if (newRole && newRole.isAllowedTo("ChangeRoles")) {
+        user.showError("Only the server owner can give roles with Change Roles", { isWarning: true })
+        return
+      }
+    }
 
     if (offlineMember) {
       if (offlineMember.uid === this.creatorUid) return
@@ -885,10 +1070,15 @@ class Team extends BaseTransientEntity {
   }
 
   isBanned(ip, uid) {
+    // the world owner can never be banned from their own world
+    if (uid && uid === this.game.creatorUid) return false
+    if (uid && this.hasIgnorePower({ uid: uid }, "ignoreBans")) return false
+
     if (!uid && this.isOnIpBlacklist(ip)) return true
     if (uid && this.isOnUidBlacklist(uid)) return true
 
     let isBannedInDb = this.sector.sectorBans.find((sectorBan) => {
+      if (this.isBanExpired(sectorBan)) return false
       if (uid) {
         return sectorBan.userUid === uid
       } else {
@@ -1063,7 +1253,7 @@ class Team extends BaseTransientEntity {
         break
       }
 
-      if (member.isAdmin()) {
+      if (member.getRole() && member.getRole().isAllowedTo("ChangeRoles")) {
         result = true
         break
       }
@@ -1325,7 +1515,7 @@ class Team extends BaseTransientEntity {
   getRequiredTaxAmount() {
     let paymentAmount = 100 * Math.ceil(this.dayCount / 3)
     paymentAmount = Math.max(0, paymentAmount)
-    paymentAmount = Math.min(5000, paymentAmount)
+    paymentAmount = Math.min(100000, paymentAmount)
     return paymentAmount
   }
 

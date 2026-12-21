@@ -657,7 +657,7 @@ class Game {
     if (isSandboxOwner) return true
 
     return game.player.getRole() &&
-      game.player.getRole().permissions["UseCommands"]
+      game.player.getRolePermissions()["UseCommands"]
   }
 
   hideEntityMenu(entity) {
@@ -1606,6 +1606,7 @@ class Game {
     SocketUtil.on("UpdateTeamHealth", this.onUpdateTeamHealth.bind(this))
     SocketUtil.on("EnterSector", this.onEnterSector.bind(this))
     SocketUtil.on("LeaveSector", this.onLeaveSector.bind(this))
+    SocketUtil.on("ColonyClaimed", this.onColonyClaimed.bind(this))
     SocketUtil.on("UpdateHomeArea", this.onUpdateHomeArea.bind(this))
     SocketUtil.on("AFK", this.onAFK.bind(this))
     SocketUtil.on("UpdateChunkRegion", this.onUpdateChunkRegion.bind(this))
@@ -2116,7 +2117,9 @@ class Game {
 
   onPlayerKick(data) {
     this.gameConnection.close()
-    if (data.isBan) {
+    if (data.message) {
+      this.main.onPlayerCantJoin({ message: data.message })
+    } else if (data.isBan) {
       this.main.onPlayerCantJoin({ message: i18n.t("Player.Banned") })
     } else {
       this.main.onPlayerCantJoin({ message: i18n.t("Player.Kicked") })
@@ -2377,7 +2380,7 @@ class Game {
     return {
       "name": name,
       "creatorUid": this.creatorUid,
-      "daysAlive": this.day,
+      "daysAlive": this.day != null ? this.day : (sectorEntry ? sectorEntry.data.daysAlive : undefined),
       "screenshot": null,
       "uid": this.sector.uid
     }
@@ -2560,7 +2563,7 @@ class Game {
     window.addEventListener('resize', this.resizeCanvas.bind(this), false)
 
     let isOnIOS = navigator.userAgent.match(/iPad/i) || navigator.userAgent.match(/iPhone/i)
-    let unloadEvent = isOnIOS ? "pagehide" : "beforeunload"
+    let unloadEvent = "pagehide"
     window.addEventListener(unloadEvent, this.onBeforeUnload.bind(this), false)
 
     document.getElementById("manage_team_btn").addEventListener("click", this.onManageTeamBtnClick.bind(this), true)
@@ -3219,6 +3222,7 @@ class Game {
     }
 
     if (options.sectorId) data["sectorId"] = options.sectorId
+    try { data["anonId"] = this.main.getAnonId() } catch (e) {}
     if (options.isNewTeam) data["isNewTeam"] = true
 
     const url = this.main.getBrowserHref()
@@ -4248,6 +4252,10 @@ arrow.style.setProperty('--arrow-color',realColor)
     this.sector.syncWithServerForGroups(["players"], { players: [data.player] })
   }
 
+  onColonyClaimed(data) {
+    this.main.onColonyClaimed(data)
+  }
+
   onLeaveSector(data) {
     let player = this.sector.players[data.player.id]
     if (player) {
@@ -4828,6 +4836,10 @@ arrow.style.setProperty('--arrow-color',realColor)
     try {
       this.stopHudAlertTween()
       this.stopScreenWarp()
+
+      // zoom limits set by the previous world must not carry over
+      this.initConstants()
+      this.hasServerZoomOverride = false
 
       this.terminalMenu.isChoiceSubmitted = false
       TWEEN.removeAll()
@@ -5660,7 +5672,24 @@ arrow.style.setProperty('--arrow-color',realColor)
     this.teamMenu.renderScreenshots(this.sector)
   }
 
+  // frames per second shown in the F5 stats view, refreshed once per second
+  updateFpsCounter() {
+    const now = performance.now()
+    this.fpsFrames = (this.fpsFrames || 0) + 1
+    if (typeof this.fpsLastTime === "undefined") this.fpsLastTime = now
+    if (now - this.fpsLastTime < 1000) return
+
+    const fps = Math.round(this.fpsFrames * 1000 / (now - this.fpsLastTime))
+    this.fpsFrames = 0
+    this.fpsLastTime = now
+
+    if (!this.fpsElement) this.fpsElement = document.querySelector("#fps .value")
+    if (this.fpsElement) this.fpsElement.innerText = fps
+  }
+
   updateGame(time) {
+    this.updateFpsCounter()
+
     if (!this.player) return
 
     this.ticksSincePacket += 1

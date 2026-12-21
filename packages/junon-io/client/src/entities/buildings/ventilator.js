@@ -24,6 +24,26 @@ class Ventilator extends BaseBuilding {
                          !container.structureMap.isOccupied(x, y, w, h, false, true)
   }
 
+  onBuildingConstructed() {
+    super.onBuildingConstructed()
+    this.redrawNeighborWalls()
+  }
+
+  redrawNeighborWalls() {
+    const neighborTiles = this.constructor.getNeighborTiles(this.container.armorMap, this.getRelativeBox())
+
+    neighborTiles.forEach((hit) => {
+      if (hit.entity && hit.entity.hasCategory("wall")) {
+        hit.entity.redrawSprite()
+      }
+    })
+  }
+
+  remove() {
+    super.remove()
+    this.redrawNeighborWalls()
+  }
+
   getType() {
     return Protocol.definition().BuildingType.Ventilator
   }

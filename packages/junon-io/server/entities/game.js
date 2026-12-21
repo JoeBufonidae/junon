@@ -1,3 +1,5 @@
+const BannedWorld = require("junon-common/db/banned_world")
+const BannedWorldService = require("junon-common/banned_world_service")
 const Constants = require('../../common/constants.json')
 const SAT = require('sat')
 const LOG = require('junon-common/logger')
@@ -666,6 +668,7 @@ class Game {
   }
 
   addDisconnectedPlayer(player) {
+    if (!player.disconnectedAtMs) player.disconnectedAtMs = Date.now()
     this.disconnectedPlayers[player.id] = player
   }
 
@@ -762,6 +765,10 @@ class Game {
 
     delete this.leavingPlayers[player.id]
     player.resetDisconnection()
+    if (player.disconnectedAtMs) {
+      player.disconnectedTotalMs = (player.disconnectedTotalMs || 0) + (Date.now() - player.disconnectedAtMs)
+      player.disconnectedAtMs = null
+    }
     delete this.disconnectedPlayers[player.id]
 
     // register new socket id
@@ -1188,6 +1195,20 @@ async setGameMode(gameMode) {
     // ensure we fetch the creator name if not present
     // this is for old save files where team creatorName was not serialized
     let creatorTeam = this.getCreatorTeam()
+
+    // the database name is the world's name: the list, the running world and the owner's team all follow it
+    try {
+      if (this.sector && this.sectorModel && this.sectorModel.name && this.sector.name !== this.sectorModel.name) {
+        this.sector.name = this.sectorModel.name
+      }
+      if (creatorTeam && !this.isPvP() && !this.isMiniGame()) {
+        let worldName = this.sector.getName() || this.sectorName
+        if (worldName && creatorTeam.name !== worldName) creatorTeam.name = worldName
+      }
+    } catch(e) {
+      LOG.error("could not match the world name: " + e.message)
+    }
+
     if (creatorTeam && !creatorTeam.getCreatorName()) {
       if (this.sectorModel) {
         creatorTeam.creatorUid = this.sectorModel.creatorUid
@@ -2065,7 +2086,37 @@ async setGameMode(gameMode) {
     return msg
   }
 
+  // true when this world is banned and the person is not a verified privileged account
+  async isLockedOut(data) {
+    try {
+      let lock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, this.getSectorUid())
+      if (!lock) return false
+
+      let uid = data && data.idToken ? await this.server.getUidFromRequest(data.idToken, data.uid) : null
+      return !BannedWorldService.canEnter(lock, uid)
+    } catch(e) {
+      LOG.error("could not check world ban: " + e.message)
+      return true
+    }
+  }
+
   async join(socket, data) {
+    // FIX: ignore repeated join requests on a connection while one is still in progress
+    if (socket.isJoinPending) return
+    socket.isJoinPending = true
+    try {
+      if (await this.isLockedOut(data)) {
+        this.getSocketUtil().emit(socket, "CantJoin", { message: "This world has been locked." })
+        return
+      }
+
+      await this.joinInner(socket, data)
+    } finally {
+      socket.isJoinPending = false
+    }
+  }
+
+  async joinInner(socket, data) {
     socket.gameId = this.id
     socket.locale = data.locale
 
@@ -2173,7 +2224,23 @@ async setGameMode(gameMode) {
     scene.setDuration(5)
   }
 
+  // A player without a verified login must never choose their own account id.
+  // Guests always get a server-made id (Player makes a random one when none is set).
+  // A logged-in player's id is checked against their login token later in the join.
+  sanitizeJoinData(data) {
+    if (!data) return data
+    if (data.idToken) return data
+
+    delete data.uid
+    data.isAuthenticated = false
+
+    return data
+  }
+
   async performJoinGame(socket, data) {
+    // a guest (no verified login) is not allowed to pick an account id
+    this.sanitizeJoinData(data)
+
     // check if ip blacklisted
     let ipAddress = Helper.getSocketRemoteAddress(socket)
     let ipBan = await IpBan.findOne({ where: { ip: ipAddress } })
@@ -2315,6 +2382,11 @@ async setGameMode(gameMode) {
 
     let player
 
+     // FIX: re-check capacity right before creating the player (earlier checks ran before the awaits)
+     if (this.sector.isFull()) {
+       this.getSocketUtil().emit(socket, "CantJoin", { message: "Colony Full" })
+       return
+     }
      player = new Player(socket, data, sectorToJoin)
      if (!this.creator && this.isCreatedByPlayer(player)) {
        if (!this.creatorUid) {
@@ -2549,6 +2621,13 @@ async setGameMode(gameMode) {
     return this.getPlayerById(name)
   }
 
+  // true if this id belongs to a registered account (guests get a random id that is never in the users table)
+  async hasUserAccount(uid) {
+    if (!uid) return false
+    let user = await User.findOne({ where: { uid: uid } })
+    return !!user
+  }
+
   getPlayerByName(name) {
     let result = null
     if (!name) return null
@@ -2579,11 +2658,25 @@ async setGameMode(gameMode) {
     return result
   }
 
+  // world ban check for players who are reconnecting
+  rejectBannedResume(socket, uid, isVerified, team) {
+    if (uid && (uid === this.creatorUid || require("junon-common/privileges").isPowerActive(uid, "ignoreBans"))) return false
+
+    const ip = Helper.getSocketRemoteAddress(socket)
+    // without a verified login the IP ban counts as well
+    const banned = [team, this.getCreatorTeam()].some((t) => t && ((uid && t.isBanned(ip, uid)) || (!isVerified && t.isBanned(ip))))
+    if (banned) {
+      this.getSocketUtil().emit(socket, "CantJoin", { message: "Previously kicked or banned from the team. Unable to join" })
+    }
+    return banned
+  }
+
   async resumeSession(socket, sessionId) {
     let existingPlayer = this.getPlayerBySessionId(sessionId)
 
     // player state still in game, simply reattach
     if (existingPlayer) {
+      if (this.rejectBannedResume(socket, existingPlayer.getUid(), false)) return true
       this.resumeSessionForExistingPlayer(existingPlayer, socket)
       return true
     }
@@ -2591,6 +2684,7 @@ async setGameMode(gameMode) {
     let existingPlayerData = this.getPlayerDataBySessionId(sessionId)
 
     if (existingPlayerData) {
+      if (this.rejectBannedResume(socket, existingPlayerData.data.uid, false, existingPlayerData.getTeam())) return true
       existingPlayerData.data.isAuthenticated = true
       let player = this.createPlayerFromPlayerData(socket, existingPlayerData)
       player.setLocale(socket.locale)
@@ -2636,6 +2730,8 @@ async setGameMode(gameMode) {
       return null
     }
 
+    if (this.rejectBannedResume(socket, uid, true)) return null
+
     let existingPlayer = this.getPlayerByUID(uid)
     if (existingPlayer) {
       this.handleExistingLoggedInPlayer(socket, existingPlayer)
@@ -2649,6 +2745,7 @@ async setGameMode(gameMode) {
     }
 
     let team = playerData.getTeam()
+    if (team && this.rejectBannedResume(socket, uid, true, team)) return null
     if (!team) {
       if (this.isPvP()) {
         delete playerData.data["team"]

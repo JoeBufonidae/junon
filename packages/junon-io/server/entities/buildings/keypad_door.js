@@ -42,10 +42,19 @@ class KeypadDoor extends Airlock {
         const role = player.getRole()
         if (role && role.isAllowedTo("DeconstructOwnedStructures") || player.isSectorOwner()) {
             return super.canBeSalvagedBy(player)
+        } else if (this.getPlacer() === player) {
+            return BaseBuilding.prototype.canBeSalvagedBy.call(this, player)
         } else {
             player.showError("You dont have permission to deconstruct this door", {isWarning: true})
             return false
         }
+    }
+
+    blocksWallAccessFor(player) {
+        const role = player.getRole()
+        const allowed = (role && role.isAllowedTo("DeconstructOwnedStructures")) ||
+            player.isSectorOwner()
+        return !allowed
     }
 
     isAllowedToPass(entity) {

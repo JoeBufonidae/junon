@@ -698,6 +698,7 @@ initSettings(entities) {
     const maxZoom = broadcastStats.maxZoom
     delete broadcastStats.minZoom
     delete broadcastStats.maxZoom
+    delete broadcastStats.fovImmunity // boolean is rejected by the CustomStats message (integers only) and the client does not use it
 
     this.getSocketUtil().broadcast(this.game.getSocketIds(), "CustomStats", {
       group: "entities",
@@ -817,14 +818,15 @@ initSettings(entities) {
     return this.settings[key]
   }
 
-  editSetting(key, value) {
+  // options.ignoreGameModeLimits is for game devs only (set by server code, never from client data)
+  editSetting(key, value, options = {}) {
     if (typeof this.settings[key] !== 'undefined') {
       value = String(value)
       if (value != "true" && value != "false") {
         return;
       }
 
-      if(!this.canEditSetting(key)) return;
+      if (!options.ignoreGameModeLimits && !this.canEditSetting(key)) return;
 
       // convert to bool
       if (value === "true") value = true
@@ -1095,7 +1097,7 @@ initSettings(entities) {
       sectorModel.sectorBans = sectorBans
 
       if (sectorModel && sectorModel.sectorBans) {
-        this.sectorBans = sectorModel.sectorBans.map((sectorBan) => { return sectorBan.dataValues })
+        this.sectorBans = sectorModel.sectorBans.map((sectorBan) => { return this.getBanListEntry(sectorBan) })
       }
     }
   }
@@ -1104,11 +1106,31 @@ initSettings(entities) {
     return this.game.isTutorial
   }
 
+  // a copy of a ban row for the ban list. A ban with no username (a guest, banned by ip) gets a
+  // display name so the team menu can show it and offer Unban. The ip is never sent to players.
+  getBanListEntry(sectorBan) {
+    let entry = Object.assign({}, sectorBan.dataValues)
+    entry.reason = entry.reason || ""
+    entry.dayCount = entry.dayCount || 0
+    entry.bannedBy = entry.bannedBy || ""
+    if (!entry.username) {
+      let label = "Guest"
+      if (entry.createdAt) {
+        let date = new Date(entry.createdAt)
+        if (!isNaN(date.getTime())) {
+          label += " (" + date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) + ")"
+        }
+      }
+      entry.username = label
+    }
+    return entry
+  }
+
   async fetchSectorBans() {
     if (this.isMiniGame()) return
 
     this.sectorBans = await SectorBan.findAll({ where: { sectorUid: this.getUid() } })
-    this.sectorBans = this.sectorBans.map((sectorBan) => { return sectorBan.dataValues })
+    this.sectorBans = this.sectorBans.map((sectorBan) => { return this.getBanListEntry(sectorBan) })
 
     this.getSocketUtil().broadcast(this.game.getSocketIds(), "SectorUpdated", {
       sectorBans: this.sectorBans

@@ -12,6 +12,7 @@ class UserProfileMenu extends BaseMenu {
 
     document.querySelector(".visit_colony_btn").addEventListener("click", this.onVisitColonyBtnClick.bind(this), true)
     document.querySelector(".user_colonies").addEventListener("click", this.onUserColoniesClick.bind(this), true)
+    document.querySelector("#user_profile_menu .last_online").addEventListener("click", this.onLastOnlineClick.bind(this), true)
   }
 
   onVisitColonyBtnClick() {
@@ -20,7 +21,7 @@ class UserProfileMenu extends BaseMenu {
 
       let data = {
         name: sector.name,
-        daysAlive: sector.dayCount,
+        daysAlive: (sector.dayCount != null ? sector.dayCount : (sector.daysAlive != null ? sector.daysAlive : "?")),
         sectorId: sector.uid
       }
 
@@ -81,10 +82,13 @@ class UserProfileMenu extends BaseMenu {
     if (sector && !sector.isPrivate) {
       document.querySelector("#user_profile_menu .visit_colony_btn").style.display = 'inline-block'
       document.querySelector("#user_profile_menu .colony_name").innerText = sector.name
-      document.querySelector("#user_profile_menu .colony_day_count").innerText = sector.dayCount
+      document.querySelector("#user_profile_menu .colony_day_count").innerText = (sector.dayCount != null ? sector.dayCount : (sector.daysAlive != null ? sector.daysAlive : "?"))
     } else {
       document.querySelector("#user_profile_menu .visit_colony_btn").style.display = 'none'
     }
+
+    this.showFullLastOnline = false
+    this.renderLastOnline()
 
     document.querySelector(".user_colonies").innerHTML = ""
 
@@ -98,6 +102,64 @@ class UserProfileMenu extends BaseMenu {
         this.createColonyEntry(colony)
       }
     }
+  }
+
+  canToggleLastOnline() {
+    return !!(this.userData && !this.userData.isOnline && this.userData.lastOnlineAt)
+  }
+
+  onLastOnlineClick() {
+    if (!this.canToggleLastOnline()) return
+
+    this.showFullLastOnline = !this.showFullLastOnline
+    this.renderLastOnline()
+  }
+
+  renderPlaytime() {
+    let el = document.querySelector("#user_profile_menu .playtime")
+    if (!el || !this.userData) return
+    let s = this.userData.playtimeSeconds || 0
+    let h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
+    el.querySelector(".playtime_value").innerText = h > 0 ? h + "h " + m + "m" : m + "m"
+    let help = el.querySelector(".playtime_help")
+    if (this.userData.playtimeSince) {
+      help.style.display = ""
+      help.querySelector(".playtime_tip").innerText = "Playtime is calculated since " + this.userData.playtimeSince + " for accounts made before that day."
+    } else {
+      help.style.display = "none"
+    }
+  }
+
+  renderLastOnline() {
+    this.renderPlaytime()
+    let el = document.querySelector("#user_profile_menu .last_online")
+    let valueEl = el.querySelector(".last_online_value")
+
+    if (this.showFullLastOnline && this.canToggleLastOnline()) {
+      valueEl.innerText = new Date(this.userData.lastOnlineAt).toLocaleString()
+    } else {
+      valueEl.innerText = this.getLastOnlineText()
+    }
+
+    el.style.cursor = this.canToggleLastOnline() ? 'pointer' : ''
+  }
+
+  getLastOnlineText() {
+    if (this.userData.isOnline) return "Online now"
+    if (!this.userData.lastOnlineAt) return "Unknown"
+
+    let then = new Date(this.userData.lastOnlineAt)
+    let minutes = Math.floor((Date.now() - then.getTime()) / 60000)
+    if (minutes < 1) return "Just now"
+    if (minutes < 60) return minutes + (minutes === 1 ? " minute ago" : " minutes ago")
+
+    let hours = Math.floor(minutes / 60)
+    if (hours < 24) return hours + (hours === 1 ? " hour ago" : " hours ago")
+
+    let days = Math.floor(hours / 24)
+    if (days < 30) return days + (days === 1 ? " day ago" : " days ago")
+
+    return then.toLocaleDateString()
   }
 
   createColonyEntry(colony) {

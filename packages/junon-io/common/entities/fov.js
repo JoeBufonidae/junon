@@ -15,8 +15,14 @@ class Fov {
 
     let start = Date.now()
 
+    // keep the gap between neighbouring rays under ~3/4 of a tile at max range
+    // (never coarser than the old 2 degrees)
+    const RAY_GAP_TILES = 0.75
+    const maxTiles = entity.getMaxViewDistance() / Constants.tileSize
+    const angleStep = maxTiles > 0 ? Math.min(2, (RAY_GAP_TILES / maxTiles) * 180 / Math.PI) : 2
+
     // go through each angle surrounding player
-    for(let i = 0; i < 360; i += 2) {
+    for(let i = 0; i < 360; i += angleStep) {
       let dx = Math.cos(i * Math.PI/180) * Constants.tileSize;
       let dy = Math.sin(i * Math.PI/180) * Constants.tileSize;
 

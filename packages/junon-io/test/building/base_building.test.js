@@ -36,6 +36,7 @@ function createRolePlayer(canDeconstructOwnedStructures) {
       isAllowedTo: (permission) => permission === 'DeconstructOwnedStructures' &&
         canDeconstructOwnedStructures
     }),
+    isSectorOwner: () => false,
     showError: jest.fn()
   }
 }

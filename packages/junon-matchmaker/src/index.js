@@ -34,6 +34,7 @@ const queryString = require('querystring')
 const util = require('util')
 const User = require("junon-common/db/user")
 const ModeratorGiveableBadges = require("junon-common/moderator_giveable_badges")
+const Privileges = require("junon-common/privileges")
 const SectorModel = require("junon-common/db/sector")
 const Favorite = require("junon-common/db/favorite")
 const IpBan = require("junon-common/db/ip_ban")
@@ -42,6 +43,10 @@ const Analytics = require("./analytics")
 const SectorBan = require("junon-common/db/sector_ban")
 const Sequelize = require("sequelize")
 const sequelize = require("junon-common/db/sequelize")
+const PrivilegeSwitchLoader = require("junon-common/privilege_switch_loader")
+const PrivilegeSwitchService = require("junon-common/privilege_switch_service")
+const BannedWorld = require("junon-common/db/banned_world")
+const BannedWorldService = require("junon-common/banned_world_service")
 const MiniGame = require("./minigame")
 const WorldSerializer = require("junon-common/world_serializer")
 const Op = Sequelize.Op;
@@ -120,6 +125,8 @@ class MatchmakerServer {
     }
 
      // this.topColonies = JSON.parse(require("fs").readFileSync('top_sectors.json', 'utf8'))
+    // loads the ignore-mutes/kicks/bans switches (a database error never stops the server)
+    await PrivilegeSwitchLoader.startRefreshing()
     this.periodicallyFetchTopSectors()
     this.periodicallyScaleNodes()
     this.reportCrashedServers()
@@ -300,6 +307,7 @@ class MatchmakerServer {
   }
 
   onPlayerDisconnect(socket) {
+    this.endSiteSession(socket)
     try {
       this.forEachEnvironment((environment) => {
         environment.forEachRegion((region) => {
@@ -309,6 +317,9 @@ class MatchmakerServer {
 
       if (socket.uid) {
         delete this.onlinePlayers[socket.uid]
+        User.update({ lastOnlineAt: new Date() }, { where: { uid: socket.uid } }).catch((e) => {
+          ExceptionReporter.captureException(e)
+        })
         this.forEachOnlinePlayer((playerSocket) => {
           this.socketUtil.emit(playerSocket, "PlayerOffline", { uid: socket.uid })
         })
@@ -354,20 +365,15 @@ class MatchmakerServer {
     return ["sectors", namespace, sectorUid, "sector.sav"].join("/")
   }
 
-  async isMod(idToken, targetUid) {
+  async isMod(idToken, targetUid, power) {
     let uid = await this.getUidFromRequest(idToken, targetUid)
     if (!uid) return false
 
-    let modIds = [
-      "5t1H4HSXgGRzCw0isgiwxBf2cXn2", 
-      "jEleFj7LAVhfv8FwLEKejEj6ESx2"
-    ]
-
-    if (modIds.indexOf(uid) !== -1) {
-      return true
+    if (power) {
+      return Privileges.hasPower(uid, power)
     }
 
-    return false
+    return Privileges.isPrivileged(uid)
   }
 
   initServerForPlayers() {
@@ -569,6 +575,9 @@ class MatchmakerServer {
         delete userData["ip"]
         delete userData["createdAt"]
 
+        if (user.createdAt && new Date(user.createdAt).getTime() < Date.UTC(2026, 11, 11, 5)) userData["playtimeSince"] = "December 11, 2026"
+        userData["isOnline"] = !!this.onlinePlayers[uid]
+
         userData["friends"] = friends
 
         res.end(JSON.stringify(userData))
@@ -585,11 +594,154 @@ class MatchmakerServer {
       res.end()
     })
 
+    app.options('/my_powers', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // tells the homepage which mod buttons to show; the account comes only from the verified token
+    app.post('/my_powers', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken) {
+            res.end(JSON.stringify({ error: "Missing idToken. Make sure you are properly logged in." }))
+            return
+          }
+
+          let uid = await this.getUidFromRequest(body.idToken, body.uid)
+          if (!uid) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          res.end(JSON.stringify({ success: { powers: Privileges.getPowers(uid) } }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error reading powers." }))
+        }
+      })
+    })
+
+    app.options('/my_privilege_switches', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.options('/set_privilege_switch', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // an account can only read and change its OWN ignore switches; the account comes from the verified token
+    app.post('/my_privilege_switches', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken) {
+            res.end(JSON.stringify({ error: "Missing idToken. Make sure you are properly logged in." }))
+            return
+          }
+
+          let uid = await this.getUidFromRequest(body.idToken, body.uid)
+          let switches = uid ? PrivilegeSwitchService.listOwn(uid) : null
+          if (!switches) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          res.end(JSON.stringify({ success: switches }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error reading switches." }))
+        }
+      })
+    })
+
+    app.post('/set_privilege_switch', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken) {
+            res.end(JSON.stringify({ error: "Missing idToken. Make sure you are properly logged in." }))
+            return
+          }
+
+          let uid = await this.getUidFromRequest(body.idToken, body.uid)
+          if (!uid) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let result = await PrivilegeSwitchService.changeOwn(uid, body.power, body.enabled, undefined, (message) => LOG.error(message))
+          res.end(JSON.stringify(result))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error changing the switch." }))
+        }
+      })
+    })
+
     app.options('/give_badge', (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
       res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
       res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
       res.end()
+    })
+
+    app.options('/remove_badge', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.post('/remove_badge', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          if (!body.idToken || !(await this.isMod(body.idToken, undefined, "giveBadge"))) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let badge = ModeratorGiveableBadges.find((entry) => entry.id === body.badgeId)
+          if (!badge) {
+            res.end(JSON.stringify({ error: "Invalid badge." }))
+            return
+          }
+
+          let user = body.username ? await User.findOne({ where: { username: body.username } }) : null
+          if (!user) {
+            res.end(JSON.stringify({ error: "That username doesn't exist" }))
+            return
+          }
+
+          let userBadges = user.badges ? user.badges.split(',').filter(Boolean) : []
+          if (userBadges.indexOf(badge.id) === -1) {
+            res.end(JSON.stringify({ success: body.username + " doesn't have the " + badge.name + " badge." }))
+            return
+          }
+
+          user.badges = userBadges.filter((id) => id !== badge.id).join(',')
+          await user.save()
+
+          res.end(JSON.stringify({ success: "Removed the " + badge.name + " badge from " + body.username + "." }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error removing badge." }))
+        }
+      })
     })
 
     app.post('/give_badge', (res, req) => {
@@ -602,7 +754,7 @@ class MatchmakerServer {
             return
           }
 //here
-          let isMod = await this.isMod(body.idToken) 
+          let isMod = await this.isMod(body.idToken, undefined, "giveBadge")
           if (!isMod) {
             let data = {error: "Invalid credentials." }
             res.end(JSON.stringify(data))
@@ -651,6 +803,260 @@ class MatchmakerServer {
       })
     })
     
+    app.options('/locked_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // every locked world, newest first, for the Mod menu list
+    app.post('/locked_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let locks = await BannedWorld.findAll({ order: [["createdAt", "DESC"]], limit: 200 })
+          let results = []
+          for (let lock of locks) {
+            let sector = await SectorModel.findOne({ where: { uid: lock.sectorUid }, attributes: ["uid", "name", "creatorUid"] })
+            if (!sector) continue // the world was deleted: keep the lock record in the database, but do not list it
+            let owner = sector && sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid }, attributes: ["username"] }) : null
+            let lockedBy = lock.bannedBy ? await User.findOne({ where: { uid: lock.bannedBy }, attributes: ["username"] }) : null
+            results.push({
+              uid: lock.sectorUid,
+              name: sector ? (sector.name || "Unnamed world") : "(deleted world)",
+              owner: owner ? owner.username : "guest",
+              lockedBy: lockedBy ? lockedBy.username : "unknown",
+              reason: lock.reason || "",
+              createdAt: lock.createdAt
+            })
+          }
+
+          res.end(JSON.stringify({ success: true, worlds: results }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error listing locked worlds: " + e.message }))
+        }
+      })
+    })
+
+    app.options('/find_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.post('/find_worlds', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let text = String(body.query || "").trim().slice(0, 100)
+          if (!text) {
+            res.end(JSON.stringify({ error: "Enter a world name or player name." }))
+            return
+          }
+          let like = text.replace(/[\\%_]/g, "\\$&")
+          let attributes = ["uid", "name", "creatorUid", "isPrivate", "gameMode", "daysAlive"]
+
+          let byName = await SectorModel.findAll({ where: { name: { [Op.substring]: like } }, attributes: attributes, order: [["daysAlive", "DESC"]], limit: 20 })
+
+          let owners = await User.findAll({ where: { username: text }, attributes: ["uid"], limit: 5 })
+          let byOwner = owners.length ? await SectorModel.findAll({ where: { creatorUid: owners.map((owner) => owner.uid) }, attributes: attributes, limit: 20 }) : []
+
+          let worlds = new Map()
+          for (let sector of byOwner.concat(byName)) worlds.set(sector.uid, sector)
+
+          let results = []
+          for (let sector of worlds.values()) {
+            let owner = sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid }, attributes: ["username"] }) : null
+            let lock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sector.uid)
+            results.push({ uid: sector.uid, name: sector.name, owner: owner ? owner.username : "guest", gameMode: sector.gameMode, daysAlive: sector.daysAlive, isPrivate: !!sector.isPrivate, isLocked: !!lock })
+          }
+
+          res.end(JSON.stringify({ success: true, worlds: results }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error finding worlds: " + e.message }))
+        }
+      })
+    })
+
+    app.options('/lock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.post('/lock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let sectorUid = String(body.sectorUid || "")
+          let sector = sectorUid ? await SectorModel.findOne({ where: { uid: sectorUid }, attributes: ["uid", "creatorUid"] }) : null
+          if (!sector) {
+            res.end(JSON.stringify({ error: "World not found" }))
+            return
+          }
+
+          if (Privileges.isPrivileged(sector.creatorUid)) {
+            res.end(JSON.stringify({ error: "That world belongs to an owner or mod." }))
+            return
+          }
+
+          let result = await BannedWorldService.lockWorld({ BannedWorld: BannedWorld, Sector: SectorModel }, { sectorUid: sectorUid, reason: body.reason, bannedBy: uid })
+          if (result.success) {
+            let lockedByUser = await User.findOne({ where: { uid: uid }, attributes: ["username"] })
+            let lockRow = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sectorUid)
+            let closeData = { sectorUid: sectorUid, lockedBy: lockedByUser ? lockedByUser.username : null, reason: lockRow ? lockRow.reason : null }
+            for (let host in this.gameServerSockets) {
+              this.socketUtil.emit(this.gameServerSockets[host], "CloseLockedWorld", closeData)
+            }
+            LOG.info(uid + " [locked world] " + sectorUid)
+          }
+          res.end(JSON.stringify(result))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error locking world: " + e.message }))
+        }
+      })
+    })
+
+    app.options('/unlock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.post('/unlock_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "banWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let sectorUid = String(body.sectorUid || "")
+          let result = await BannedWorldService.unlockWorld({ BannedWorld: BannedWorld, Sector: SectorModel }, sectorUid)
+          if (result.success) LOG.info(uid + " [unlocked world] " + sectorUid)
+          res.end(JSON.stringify(result))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error unlocking world: " + e.message }))
+        }
+      })
+    })
+
+    app.options('/ban_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.post('/ban_world', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "deleteWorld")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let sectorUid = String(body.sectorUid || "")
+          let sector = sectorUid ? await SectorModel.findOne({ where: { uid: sectorUid }, attributes: ["uid", "creatorUid"] }) : null
+          if (!sector) {
+            res.end(JSON.stringify({ error: "World not found" }))
+            return
+          }
+
+          if (Privileges.isPrivileged(sector.creatorUid)) {
+            res.end(JSON.stringify({ error: "That world belongs to an owner or mod." }))
+            return
+          }
+
+          // lock first, so nobody can open it while it is being deleted
+          let models = { BannedWorld: BannedWorld, Sector: SectorModel }
+          if (!(await BannedWorldService.getLock(models, sectorUid))) {
+            let locked = await BannedWorldService.lockWorld(models, { sectorUid: sectorUid, reason: body.reason, bannedBy: uid })
+            if (!locked.success) {
+              res.end(JSON.stringify(locked))
+              return
+            }
+          }
+
+          for (let host in this.gameServerSockets) {
+            this.socketUtil.emit(this.gameServerSockets[host], "DeleteWorld", { sectorUid: sectorUid })
+          }
+
+          if ((await WorldSerializer.deleteSector(sectorUid)) === false) {
+            res.end(JSON.stringify({ error: "Could not delete the save file. The world is still locked, try again." }))
+            return
+          }
+          await SectorModel.destroy({ where: { uid: sectorUid } })
+
+          LOG.info(uid + " [banned world] " + sectorUid)
+
+          let message = "World deleted"
+          if (body.banOwner !== false) {
+            try {
+              let owner = sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid } }) : null
+              if (!owner || !owner.ip || !owner.username) {
+                message += ". Owner NOT banned: no account or IP found (guest?)"
+              } else if (await IpBan.findOne({ where: { ip: owner.ip } })) {
+                message += ". Owner's IP already has a ban, left unchanged"
+              } else {
+                let days = parseInt(body.dayCount, 10)
+                await IpBan.create({
+                  ip: owner.ip,
+                  username: owner.username,
+                  dayCount: days > 0 ? Math.min(days, 36500) : null,
+                  reason: String(body.reason || "").trim().slice(0, 255) || "Ban World"
+                })
+                this.kickPlayerFromAllServers(owner.ip, owner.username)
+                message += ". Owner banned"
+              }
+            } catch(e) {
+              ExceptionReporter.captureException(e)
+              message += ". Owner NOT banned: " + e.message
+            }
+          }
+          res.end(JSON.stringify({ success: message }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error banning world: " + e.message }))
+        }
+      })
+    })
+
     app.post('/create_ban', async (res, req) => {
       res.writeHeader('Access-Control-Allow-Origin','*')
 
@@ -662,7 +1068,7 @@ class MatchmakerServer {
             return
           }
 
-          let isMod = await this.isMod(body.idToken)
+          let isMod = await this.isMod(body.idToken, undefined, "globalBan")
           if (!isMod) {
             let data = { error: "Invalid credentails." }
             res.end(JSON.stringify(data))
@@ -670,13 +1076,7 @@ class MatchmakerServer {
           }
 
           if (body.sectorUid) {
-            // ban sector and owner
-            const gameServerSocket = this.gameServerSockets[body.host]
-
-            this.socketUtil.emit(gameServerSocket, "BanWorldAndOwner", {
-              creatorUid: body.creatorUid,
-              sectorUid: body.sectorUid
-            })
+            res.end(JSON.stringify({ error: "Ban World moved to the Mod menu, please refresh." }))
             return
           }
 
@@ -706,8 +1106,15 @@ class MatchmakerServer {
           let data = {
             ip: targetIp,
             username: username,
-            dayCount: body.dayCount,
+            dayCount: parseInt(body.dayCount, 10) > 0 ? Math.min(parseInt(body.dayCount, 10), 36500) : null,
             reason: body.reason
+          }
+
+          // owner and mod accounts, and the IPs they use, cannot be banned
+          let sameIp = await User.findAll({ where: { ip: targetIp }, attributes: ["uid"] })
+          if ((userToBan && Privileges.isPrivileged(userToBan.uid)) || sameIp.some((u) => Privileges.isPrivileged(u.uid))) {
+            res.end(JSON.stringify({ error: "That would ban an owner or mod." }))
+            return
           }
 
           let existingBan = await IpBan.findOne({
@@ -722,11 +1129,110 @@ class MatchmakerServer {
 
           let ipBan = await IpBan.create(data)
           res.end(JSON.stringify({ success: body.username + " banned" }))
-          this.kickPlayerFromAllServers({ ip: targetIp, username: username })
+          this.kickPlayerFromAllServers(targetIp, username)
         } catch(e) {
           ExceptionReporter.captureException(e)
           let data = { error: "Ban error" }
           res.end(JSON.stringify(data))
+        }
+      })
+    })
+
+    // finds one server-wide ban the way the Manage Bans list shows it: by IP and username
+    // (a ban with no username matches a missing or an empty one)
+    const ipBanWhere = (ip, username) => {
+      let name = String(username || "").trim()
+      return { ip: ip, username: name ? name : { [Op.or]: [null, ""] } }
+    }
+
+    app.options('/edit_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.options('/remove_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // changes the days and reason of a server-wide ban. The ban keeps its original start date.
+    app.post('/edit_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "globalBan")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let ip = String(body.ip || "").trim().slice(0, 255)
+          if (!ip) {
+            res.end(JSON.stringify({ error: "Missing ban." }))
+            return
+          }
+
+          let where = ipBanWhere(ip, body.username)
+          let existing = await IpBan.findOne({ where: where })
+          if (!existing) {
+            res.end(JSON.stringify({ error: "Ban not found. It may already be removed." }))
+            return
+          }
+
+          let days = parseInt(body.dayCount, 10)
+          await IpBan.update({
+            dayCount: days > 0 ? Math.min(days, 36500) : null,
+            reason: String(body.reason || "").trim().slice(0, 255) || null
+          }, { where: where })
+
+          this.lastIpBanCacheTime = null
+          LOG.info(uid + " [edited server ban] " + ip + " " + (existing.username || ""))
+          res.end(JSON.stringify({ success: "Ban updated" }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error editing ban: " + e.message }))
+        }
+      })
+    })
+
+    // lifts a server-wide ban
+    app.post('/remove_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "globalBan")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let ip = String(body.ip || "").trim().slice(0, 255)
+          if (!ip) {
+            res.end(JSON.stringify({ error: "Missing ban." }))
+            return
+          }
+
+          let where = ipBanWhere(ip, body.username)
+          let existing = await IpBan.findOne({ where: where })
+          if (!existing) {
+            res.end(JSON.stringify({ error: "Ban not found. It may already be removed." }))
+            return
+          }
+
+          await IpBan.destroy({ where: where })
+
+          this.lastIpBanCacheTime = null
+          LOG.info(uid + " [removed server ban] " + ip + " " + (existing.username || ""))
+          res.end(JSON.stringify({ success: "Ban removed" }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error removing ban: " + e.message }))
         }
       })
     })
@@ -755,6 +1261,8 @@ class MatchmakerServer {
           if (user.error) {
             return res.end(JSON.stringify({ error: user.error }))
           }
+
+          Analytics.track("new_account", { anonId: body.anonId, source: body.source, idToken: true })
 
           let data = { success: true }
           res.end(JSON.stringify(data))
@@ -869,7 +1377,7 @@ class MatchmakerServer {
     let uid = await this.getUidFromRequest(data.idToken, data.uid)
     let sectorData = environment.getActivePlayerCreatedGame(ip, uid)
     if (sectorData) {
-      LOG.info("removePlayerFromPreviousCreatedGame: ip: " + ip + " idToken: " + data.idToken + " @ sector: " + sectorData.sectorId + " host: " + sectorData.host)
+      LOG.info("removePlayerFromPreviousCreatedGame: ip: " + ip + " @ sector: " + sectorData.sectorId + " host: " + sectorData.host)
       let gameServerSocket = this.gameServerSockets[sectorData.host]
       if (gameServerSocket) {
         if (!data.stress) {
@@ -1012,8 +1520,7 @@ class MatchmakerServer {
       let maxColCount = 128
 
       if (uid) {
-        if (uid === "jEleFj7LAVhfv8FwLEKejEj6ESx2" ||
-            uid === "5t1H4HSXgGRzCw0isgiwxBf2cXn2") {
+        if (Privileges.hasPower(uid, "largeWorlds")) {
           maxRowCount = 256
           maxColCount = 256
         }
@@ -1055,11 +1562,17 @@ class MatchmakerServer {
     }
   }
 
+  // all of this person's bans in the world; returns the first one that has not run out, or null
+  async findActiveSectorBan(where) {
+    const bans = await SectorBan.findAll({ where: where })
+    return bans.find((ban) => !this.isBanExpired(ban)) || null
+  }
+
   async isBannedFromSector(sectorId, ip, uid) {
     if (uid) {
-      return SectorBan.findOne({ where: { userUid: uid, sectorUid: sectorId } })
+      return this.findActiveSectorBan({ userUid: uid, sectorUid: sectorId })
     } else {
-      return SectorBan.findOne({ where: { ip: ip,   sectorUid: sectorId } })
+      return this.findActiveSectorBan({ ip: ip, sectorUid: sectorId })
     }
   }
 
@@ -1257,6 +1770,21 @@ class MatchmakerServer {
         return
       }
 
+      // a banned world only opens for privileged accounts with a verified login.
+      // must stay above the "already online" shortcut below
+      let worldLock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sectorId)
+      if (worldLock) {
+        let devUid = data.idToken ? await this.getUidFromRequest(data.idToken, data.uid) : null
+        if (!BannedWorldService.canEnter(worldLock, devUid)) {
+          this.socketUtil.emit(socket, responseEventName, {
+            error: "This world has been locked."
+          })
+
+          delete this.latencyProfiles[requestId]
+          return
+        }
+      }
+
       if (sectorModel.gameMode === 'pvp') {
         this.socketUtil.emit(socket, responseEventName, {
           error: "Sector " + sectorId + " cannot be manually booted"
@@ -1282,6 +1810,7 @@ class MatchmakerServer {
 
       let environment = this.getEnvironment()
       await this.removePlayerFromPreviousCreatedGame(environment, ip, data)
+      LOG.info("Join request: player " + (data.username || "unknown") + " -> world " + sectorId)
 
       // check if sector is already online, can't have two instances (save file overwrite each other..)
       let onlineSector = region.getExistingSector(sectorId)
@@ -1291,7 +1820,9 @@ class MatchmakerServer {
       }
 
       let uid = await this.getUidFromRequest(data.idToken, data.uid)
-      let isSectorBanned = await this.isBannedFromSector(sectorId, socket.remoteAddress, uid)
+      // the world owner can never be banned from their own world
+      let isWorldOwner = !!uid && sectorModel.creatorUid === uid
+      let isSectorBanned = !isWorldOwner && !Privileges.isPowerActive(uid, "ignoreBans") && await this.isBannedFromSector(sectorId, socket.remoteAddress, uid)
       if (isSectorBanned) {
         this.socketUtil.emit(socket, responseEventName, {
           error: "You are banned from sector " + sectorId
@@ -1341,6 +1872,20 @@ class MatchmakerServer {
           delete this.latencyProfiles[requestId]
           return
         }
+      }
+
+      // refuse worlds that are too big (loading them freezes the game server)
+      const MAX_WORLD_TILES = 512 * 512
+      let dimensions = await WorldSerializer.getWorldDimensions(sectorId)
+      LOG.info("World size check: " + sectorId + " = " + (dimensions ? dimensions.rowCount + "x" + dimensions.colCount : "unknown"))
+      if (dimensions && dimensions.rowCount * dimensions.colCount > MAX_WORLD_TILES) {
+        LOG.info("Refused to boot world " + sectorId + ": " + dimensions.rowCount + "x" + dimensions.colCount)
+        this.socketUtil.emit(socket, responseEventName, {
+          error: "This world is too large to load."
+        })
+
+        delete this.latencyProfiles[requestId]
+        return
       }
 
       if (this.isImportInProgress(sectorId)) {
@@ -1434,20 +1979,176 @@ class MatchmakerServer {
     func()
   }
 
+  async trackBootSector(data) {
+    try {
+      let anon = data.anonId
+      if (typeof anon !== "string" || anon.length !== 36) return
+      if (!this._bootTrackAt || this._bootTrackCount > 5000) {
+        this._bootTrackAt = {}
+        this._bootTrackCount = 0
+      }
+      let now = Date.now()
+      let recent = this._bootTrackAt[anon] && now - this._bootTrackAt[anon] < 2000
+      if (!this._bootTrackAt[anon]) this._bootTrackCount += 1
+      this._bootTrackAt[anon] = now
+      let info = Object.assign({}, data)
+      if (!recent && typeof data.sectorId === "string" && data.sectorId.length > 0 && data.sectorId.length <= 40) {
+        let sectorModel = await SectorModel.findOne({ where: { uid: data.sectorId }, attributes: ["gameMode", "isPrivate"] })
+        if (sectorModel) {
+          info.gameMode = sectorModel.gameMode || "none"
+          info.isPrivate = !!sectorModel.isPrivate
+        }
+      }
+      delete info.sectorId
+      Analytics.track("boot_sector", info)
+    } catch (e) {}
+  }
+
+  async trackJoinWorld(data) {
+    try {
+      if (!data || typeof data.sectorId !== "string" || data.sectorId.length > 40) return
+      let anon = data.anonId
+      if (typeof anon !== "string" || anon.length !== 36) return
+      if (!this._joinTrackAt || this._joinTrackCount > 5000) {
+        this._joinTrackAt = {}
+        this._joinTrackCount = 0
+      }
+      let now = Date.now()
+      if (this._joinTrackAt[anon] && now - this._joinTrackAt[anon] < 2000) return
+      if (!this._joinTrackAt[anon]) this._joinTrackCount += 1
+      this._joinTrackAt[anon] = now
+      let info = Object.assign({}, data)
+      let sectorModel = await SectorModel.findOne({ where: { uid: data.sectorId }, attributes: ["gameMode", "isPrivate"] })
+      if (sectorModel) {
+        info.gameMode = sectorModel.gameMode || "none"
+        info.isPrivate = !!sectorModel.isPrivate
+      }
+      delete info.sectorId
+      Analytics.track("join_world", info)
+    } catch (e) {}
+  }
+
+  startPlaySession(data) {
+    try {
+      if (!data || typeof data.sessionId !== "string" || !data.sessionId || typeof data.host !== "string") return
+      this.playSessions = this.playSessions || {}
+      this._playStarts = (this._playStarts || 0) + 1
+      if (this._playStarts % 200 === 0) {
+        let cutoff = Date.now() - 24 * 3600 * 1000
+        for (let k of Object.keys(this.playSessions)) {
+          if (this.playSessions[k].start < cutoff) delete this.playSessions[k]
+        }
+      }
+      let others = 0
+      if (typeof data.sectorUid === "string" && data.sectorUid) {
+        for (let k of Object.keys(this.playSessions)) {
+          let o = this.playSessions[k]
+          if (o.host === data.host && o.sectorUid === data.sectorUid) others++
+        }
+      }
+      this.playSessions[data.host + "|" + data.sessionId] = { start: Date.now(), anonId: data.anonId, sectorUid: data.sectorUid, host: data.host, others: others, visitId: data.sessionId, loggedIn: data.loggedIn === true, uid: (data.loggedIn === true && typeof data.uid === "string" && data.uid) ? data.uid : null }
+    } catch (e) {}
+  }
+
+  endPlaySession(data) {
+    try {
+      if (!data || !this.playSessions) return
+      let key = data.host + "|" + data.sessionId
+      let s = this.playSessions[key]
+      if (!s) return
+      delete this.playSessions[key]
+      this.logPlaySession(s, data.loggedIn === true, data.awaySeconds)
+    } catch (e) {}
+  }
+
+  endPlaySessionsForHost(host) {
+    try {
+      if (!host || !this.playSessions) return
+      for (let key of Object.keys(this.playSessions)) {
+        let s = this.playSessions[key]
+        if (s.host === host) {
+          delete this.playSessions[key]
+          this.logPlaySession(s, s.loggedIn === true, 0, true)
+        }
+      }
+    } catch (e) {}
+  }
+
+  creditPlaytime(uid, start, end, activeSeconds) {
+    try {
+      this._ptCredited = this._ptCredited || {}
+      let list = (this._ptCredited[uid] || []).filter((iv) => iv[1] > end - 24 * 3600 * 1000)
+      let covered = 0
+      list.forEach((iv) => { covered += Math.max(0, Math.min(end, iv[1]) - Math.max(start, iv[0])) })
+      let total = end - start
+      if (total <= 0) return
+      let add = Math.round(activeSeconds * Math.max(0, total - covered) / total)
+      list.push([start, end])
+      list.sort((a, b) => a[0] - b[0])
+      let merged = []
+      list.forEach((iv) => {
+        let last = merged[merged.length - 1]
+        if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1])
+        else merged.push([iv[0], iv[1]])
+      })
+      this._ptCredited[uid] = merged
+      if (add > 0 && add <= 86400) User.increment({ playtimeSeconds: add }, { where: { uid: uid } }).catch((e) => {})
+    } catch (e) {}
+  }
+
+  async logPlaySession(s, loggedIn, away, serverEnded) {
+    try {
+      let seconds = (Date.now() - s.start) / 1000 - (typeof away === "number" && away > 0 && away < 86400 ? away : 0)
+      if (seconds < 1 || seconds > 86400) return
+      let info = { anonId: s.anonId, seconds: seconds, loggedIn: loggedIn === true, others: s.others }
+      if (serverEnded === true) info.serverEnded = true
+      if (typeof s.visitId === "string" && s.visitId) info.visitId = s.visitId
+      if (s.uid) this.creditPlaytime(s.uid, s.start, Date.now(), seconds)
+      if (typeof s.sectorUid === "string" && s.sectorUid.length > 0 && s.sectorUid.length <= 40) {
+        let sectorModel = await SectorModel.findOne({ where: { uid: s.sectorUid }, attributes: ["gameMode", "isPrivate"] })
+        if (sectorModel) {
+          info.gameMode = sectorModel.gameMode || "none"
+          info.isPrivate = !!sectorModel.isPrivate
+        }
+      }
+      Analytics.track("play", info)
+    } catch (e) {}
+  }
+
+  endSiteSession(socket) {
+    try {
+      if (!socket || !socket.visitStart || typeof socket.anonId !== "string") return
+      let seconds = (Date.now() - socket.visitStart) / 1000
+      socket.visitStart = null
+      if (seconds < 1 || seconds > 86400) return
+      Analytics.track("site", { anonId: socket.anonId, visitId: socket.visitId, seconds: seconds, loggedIn: !!socket.uid })
+    } catch (e) {}
+  }
+
   handlePlayerMessage(socket, message) {
     try {
       let json = JSON.parse(message)
       let data = json.data
 
-      const trackNames = { Visit: "visit", NewColony: "new_colony", BootSector: "boot_sector", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed" }
-      if (Object.prototype.hasOwnProperty.call(trackNames, json.event) && data) Analytics.track(trackNames[json.event], data)
+      const trackNames = { Visit: "visit", NewColony: "new_colony", JoinMiniGame: "join_minigame", LoginStarted: "login_started", LoginCompleted: "login_completed", SignInCancelled: "sign_in_cancelled", SignInFailed: "sign_in_failed", NewGameClicked: "new_game_clicked" }
+      if (Object.prototype.hasOwnProperty.call(trackNames, json.event) && data) Analytics.track(trackNames[json.event], json.event === "Visit" ? Object.assign({}, data, { online: this.getTotalOnlineCount(), worlds: this.getTotalWorldCount() }) : data)
+      if (json.event === "BootSector" && data) this.trackBootSector(data)
+      if (json.event === "Visit" && data && typeof data.anonId === "string" && !socket.visitStart) {
+        socket.anonId = data.anonId
+        if (typeof data.visitId === "string") socket.visitId = data.visitId
+        socket.visitStart = Date.now()
+      }
 
       switch (json.event) {
         // ping
         case "1":
           this.onPing(data, socket)
           break
+        case "JoinWorld":
+          this.trackJoinWorld(data)
+          break
         case "Visit":
+        case "NewGameClicked":
         case "LoginStarted":
         case "LoginCompleted":
         case "SignInCancelled":
@@ -1586,6 +2287,7 @@ class MatchmakerServer {
   }
 
   onPlayerJoin(data, socket) {
+    this.startPlaySession(data)
     let playerIdentifier = [data.playerRemoteAddress, data.fingerprint].join("-")
     this.onlinePlayersByIp[playerIdentifier] = true
     this.onlinePlayersByHost[data.host] = this.onlinePlayersByHost[data.host] || {}
@@ -1598,6 +2300,7 @@ class MatchmakerServer {
   }
 
   onPlayerLeave(data, socket) {
+    this.endPlaySession(data)
     let playerIdentifier = [data.playerRemoteAddress, data.fingerprint].join("-")
 
      // let sector = this.getSector(data)   
@@ -1858,6 +2561,7 @@ class MatchmakerServer {
   onGameServerDisconnect(socket) {
     try {
       delete this.gameServerSockets[socket.host]
+      this.endPlaySessionsForHost(socket.host)
 
       let region = this.getRegion({ region: socket.region })
       if (region && socket.host) {
@@ -2012,6 +2716,17 @@ class MatchmakerServer {
     for (let regionName in environment.regions) {
       let region = environment.regions[regionName]
       total += region.getPlayerCount()
+    }
+
+    return total
+  }
+
+  getTotalWorldCount() {
+    let total = 0
+
+    let environment = this.getEnvironment()
+    for (let regionName in environment.regions) {
+      total += environment.regions[regionName].getSectorCount()
     }
 
     return total
@@ -2357,6 +3072,8 @@ class MatchmakerServer {
             [Op.ne]: true
           }
         },
+        // never send the save data column
+        attributes: ['uid', 'name', 'daysAlive', 'creatorUid', 'screenshot', 'gameMode', 'isPrivate', 'upvoteCount', 'downvoteCount', 'rating', 'createdAt', 'updatedAt'],
         order: [['daysAlive', 'DESC']],
         limit: 50
       })
@@ -2502,6 +3219,13 @@ class MatchmakerServer {
         return
       }
 
+      // a locked world cannot be overwritten by an import
+      if (await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sectorUid)) {
+        delete this.currentImports[sectorUid]
+        res.end(JSON.stringify({ error: "This world has been locked." }))
+        return
+      }
+
       let buffer = await WorldSerializer.decompressGzip(saveData)
       let version = WorldSerializer.parseSaveFileVersion(buffer)
       let sectorData = WorldSerializer.parseSaveGame(buffer, version)
@@ -2521,9 +3245,20 @@ class MatchmakerServer {
       }
 
       // var arrayBuffer = new Uint8Array(saveData).buffer;
-      WorldSerializer.upload(sectorUid, saveData, () => {
+      WorldSerializer.upload(sectorUid, saveData, async () => {
         delete this.currentImports[sectorUid]
         console.log("Uploaded ..." + sectorUid)
+
+        // keep the world list in step with the name saved inside the uploaded file
+        try {
+          let fileName = sectorData.metadata && sectorData.metadata.name
+          if (typeof fileName === "string" && fileName.trim()) {
+            await SectorModel.update({ name: fileName.trim().slice(0, 255) }, { where: { uid: sectorUid } })
+          }
+        } catch(e) {
+          ExceptionReporter.captureException(e)
+        }
+
         let data = { success: "Upload success" }
         res.end(JSON.stringify(data));
       })
@@ -2783,7 +3518,7 @@ class MatchmakerServer {
 
       let query = queryString.decode(req.getQuery())
 
-      let isMod = await this.isMod(query.idToken, query.uid)
+      let isMod = await this.isMod(query.idToken, query.uid, "viewBanList")
       if (!isMod) {
         let data = { error: "Invalid credentails." }
         res.end(JSON.stringify(data))

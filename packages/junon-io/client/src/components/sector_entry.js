@@ -29,12 +29,19 @@ class SectorEntry {
       })
       return
     } else {
-      this.gameExplorer.requestGame(ip, options)
+      this.trackedRequestGame(ip, options)
     }
   }
 
   onSkipTutorial(ip, options) {
     Cookies.set('tutorial_done', true)  
+    this.trackedRequestGame(ip, options)
+  }
+
+  trackedRequestGame(ip, options) {
+    try {
+      this.gameExplorer.main.trackJoin("sector_list", this.getId())
+    } catch (e) {}
     this.gameExplorer.requestGame(ip, options)
   }
 
@@ -80,7 +87,7 @@ class SectorEntry {
   }
 
   setName(name) {
-    this.el.querySelector(".info_name").innerText = name
+    this.el.querySelector(".info_name").innerText = name || ("Sector " + this.getId())
   }
 
   setPlayerCount(count) {
@@ -88,7 +95,7 @@ class SectorEntry {
   }
 
   setOccupancy(occupancy) {
-    this.el.querySelector(".sector_occupancy").innerText = `${occupancy}` 
+    this.el.querySelector(".sector_occupancy").innerText = (occupancy == null ? "?" : `${occupancy}`) 
   }
 
   getPlayerCount() {

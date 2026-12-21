@@ -203,6 +203,8 @@ class BaseBuilding extends BaseEntity {
     }
 
     this.content = data.content
+    if (data.lastEditBy) this.lastEditBy = data.lastEditBy
+    if (data.lastEditAt) this.lastEditAt = data.lastEditAt
     this.usage = data.usage
 
     if (data.health) {
@@ -556,6 +558,27 @@ class BaseBuilding extends BaseEntity {
     if (this.isPathFindBlocker() || this.isExtendingGround()) {
       this.updatePathFinder()
     }
+
+    this.recalculateFovForBlocker()
+  }
+
+  recalculateFovForBlocker() {
+    if (!this.sector || !this.sector.isFovMode()) return
+    if (!this.sector.sectorLoader.isFinished) return
+    if (!this.isLightBlocker()) return
+
+    let row = this.getRow()
+    let col = this.getCol()
+    let hits = []
+    for (let r = row - 1; r <= row + 1; r++) {
+      for (let c = col - 1; c <= col + 1; c++) {
+        hits.push({ row: r, col: c })
+      }
+    }
+
+    this.game.forEachPlayer((player) => {
+      player.recalculateFovIfHitPresent(hits)
+    })
   }
 
   isExtendingGround() {
@@ -649,6 +672,25 @@ class BaseBuilding extends BaseEntity {
   }
 
   isEntityStorage() {
+    return false
+  }
+
+  isInProtectedRoomFor(player) {
+    const rooms = Object.assign({}, this.rooms || {})
+    const occupied = typeof this.getOccupiedRoom === "function" ? this.getOccupiedRoom() : null
+    if (occupied) rooms[occupied.id] = occupied
+
+    const platform = typeof this.getStandingPlatform === "function" ? this.getStandingPlatform() : null
+    const tileRoom = platform && typeof platform.getRoom === "function" ? platform.getRoom() : null
+    if (tileRoom) rooms[tileRoom.id] = tileRoom
+
+    for (let id in rooms) {
+      const room = rooms[id]
+      if (room && typeof room.isProtectedFrom === "function" && room.isProtectedFrom(player)) {
+        return true
+      }
+    }
+
     return false
   }
 
@@ -1266,8 +1308,26 @@ class BaseBuilding extends BaseEntity {
         }
       })
 
+      // regular walls (and windows) do not join to low walls; low walls still join everything as before
+      const lowWallType = Protocol.definition().BuildingType.LowWall
+      const thisIsLowWall = this.getType() === lowWallType
+      const isLowWallHit = (hit) => { return hit.entity && hit.entity.getType() === lowWallType }
+
+      // this wall's own sides
+      const ownNeighbors = neighbors.map((neighbor) => {
+        if (!thisIsLowWall && isLowWallHit(neighbor)) return Object.assign({}, neighbor, { entity: null })
+        return neighbor
+      })
+
       // set neighbor bits..
-      this.setNeighbors(neighbors)
+      this.setNeighbors(ownNeighbors)
+
+      // sides set on the neighbors: a low wall must not add a join to a regular wall next to it
+      if (thisIsLowWall) {
+        neighbors.forEach((neighbor) => {
+          if (neighbor.entity && !isLowWallHit(neighbor)) neighbor.entity = null
+        })
+      }
     } else if (this.isCarpet()) {
       neighbors = this.container.platformMap.getNeighborsAllowEmpty(this.getRow(), this.getCol())
       neighbors.forEach((neighbor) => {
@@ -1465,7 +1525,7 @@ class BaseBuilding extends BaseEntity {
   }
 
   addGroundToNetwork(room, wasEdgeTile) {
-    if (!this.hasCategory('platform')) return false
+    if (!(this.hasCategory('platform') || this.hasCategory('trap'))) return false
 
     let row = this.getRow()
     let col = this.getCol()
@@ -1500,7 +1560,7 @@ class BaseBuilding extends BaseEntity {
   }
 
   isRemovedPlatformRoomConnector() {
-    if (!this.hasCategory('platform')) return false
+    if (!(this.hasCategory('platform') || this.hasCategory('trap'))) return false
 
     let hit = this.container.groundMap.get(this.getRow(), this.getCol())
     return !hit
@@ -1693,6 +1753,8 @@ class BaseBuilding extends BaseEntity {
     if (this.isPathFindBlocker() || this.hasCategory("platform")) {
       this.updatePathFinder()
     }
+
+    this.recalculateFovForBlocker()
 
     if (this.isPathFindBlocker()) {
       this.removeNeighborFlowFields()
@@ -2102,6 +2164,7 @@ Object.assign(BaseBuilding.prototype, Destroyable.prototype, {
     this.game.triggerEvent("BuildingDestroyed", data)
   },
   onHealthReduced(delta) {
+    if (this.isFireTick) return // fire ticks don't flash the map (burning buildings stay red there instead)
     if (!this.getOwner()) return
     if (this.getOwner().isTeam()) {
       this.getOwner().forEachMember((member) => {

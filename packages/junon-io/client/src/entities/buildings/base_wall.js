@@ -81,10 +81,21 @@ class BaseWall extends BaseFloor {
     const structureNeighbors = this.container.structureMap.getNeighborsAllowEmpty(this.getRow(), this.getCol(), true)
 
     structureNeighbors.forEach((neighbor, index) => {
-      if (neighbor.entity && neighbor.entity.hasCategory("door")) {
+      if (neighbor.entity && (neighbor.entity.hasCategory("door") || (neighbor.entity.getType && neighbor.entity.getType() === Protocol.definition().BuildingType.Ventilator))) {
         tiles[directions[index]] = true
       }
     })
+
+    // regular walls (and windows) do not join to low walls; low walls still join each other
+    if (this.getType() !== Protocol.definition().BuildingType.LowWall) {
+      const armorNeighbors = this.container.armorMap.getNeighborsAllowEmpty(this.getRow(), this.getCol(), true)
+
+      armorNeighbors.forEach((neighbor, index) => {
+        if (neighbor.entity && neighbor.entity.getType && neighbor.entity.getType() === Protocol.definition().BuildingType.LowWall) {
+          tiles[directions[index]] = false
+        }
+      })
+    }
 
     return tiles
   }

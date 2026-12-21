@@ -17,6 +17,11 @@ class EventHandler {
     this.game = sector.game
     this.triggers = {}
     this.variables = { variables: "" }
+    this.variableCharsUsed = 0
+    this.variableNameCharsUsed = 0
+    this.variableValueCharsUsed = 0
+    this.variableCount = 0
+    this.variableListDirty = false
     this.scoreIndexByPlayer = {}
     this.logs = []
     this.commandDelay = 0
@@ -293,6 +298,38 @@ class EventHandler {
     if (!equipment) return ""
 
     return equipment.getTypeName()
+  }
+
+  getSuitColor(playerId) {
+    let player = this.getPlayer(playerId)
+    if (!player) return undefined
+
+    let equipment = player.getArmorEquipment()
+    if (!equipment) return undefined
+
+    // only the normal space suit can be colored
+    if (equipment.getType() !== Protocol.definition().BuildingType.SpaceSuit) return undefined
+
+    // a suit that was never colored has no content yet, and it looks gray
+    return equipment.content || "gray"
+  }
+
+  getDirt(row, col) {
+    return this.getTileEffectLevel(row, col, "dirt")
+  }
+
+  getBlood(row, col) {
+    return this.getTileEffectLevel(row, col, "blood")
+  }
+
+  // blood and dirt can sit on the floor and on the ground tile under it, so report the higher of the two
+  getTileEffectLevel(row, col, effect) {
+    let floor = this.sector.platformMap.get(row, col)
+    let ground = this.sector.groundMap.get(row, col)
+    let floorLevel = floor ? floor.getEffectLevel(effect) : 0
+    let groundLevel = ground ? ground.getEffectLevel(effect) : 0
+
+    return Math.max(floorLevel, groundLevel)
   }
 
   getPlatformByCoords(row, col) {
@@ -705,11 +742,52 @@ class EventHandler {
     return Helper.stringifyTimeShort(seconds)
   }
 
-  hasReachedMaxVariableCount() {
-    return Object.keys(this.variables).filter((key) => key !== "variables").length >= 10000
+  getVariableLimits() {
+    // the one place to change the variable limits
+    return {
+      maxNameLength: 50,
+      maxTotalChars: 25000000, // per world: names + values + overhead of every variable
+      overheadChars: 70 // counted per variable, so millions of tiny variables cannot slip through
+    }
   }
 
+  getVariableCost(key, value) {
+    return String(key).length + String(value).length + this.getVariableLimits().overheadChars
+  }
+
+  // stores a variable without checking the limits (also used when loading a world, so old worlds are never trimmed)
+  storeVariable(key, value) {
+    if (this.hasVariable(key)) {
+      this.untrackVariable(key, this.variables[key])
+    }
+    this.variables[key] = value
+    this.trackVariable(key, value)
+  }
+
+  // keeps the running totals shown by /variable limit
+  trackVariable(key, value) {
+    this.variableCharsUsed += this.getVariableCost(key, value)
+    this.variableNameCharsUsed += String(key).length
+    this.variableValueCharsUsed += String(value).length
+    this.variableCount += 1
+  }
+
+  untrackVariable(key, value) {
+    this.variableCharsUsed -= this.getVariableCost(key, value)
+    this.variableNameCharsUsed -= String(key).length
+    this.variableValueCharsUsed -= String(value).length
+    this.variableCount -= 1
+  }
+
+  // marks the $variables list as out of date; it is rebuilt only when someone reads it
   updateVariableList() {
+    this.variableListDirty = true
+  }
+
+  refreshVariableList() {
+    if (!this.variableListDirty) return
+    this.variableListDirty = false
+
     const reservedNames = new Set([
       "player", "playerId", "playerRole", "entityId", "entityType",
       "count", "itemType", "message", "attackingPlayer",
@@ -728,18 +806,35 @@ class EventHandler {
   loadVariables(variables) {
     for (let key in variables) {
       if (key === "variables") continue
-      this.variables[key] = variables[key]
+      this.storeVariable(key, variables[key])
     }
     this.updateVariableList()
   }
 
+  // returns null when the variable was saved, or an error message when it was refused
   setVariable(key, value) {
-    if (key === "variables") return
-    this.variables[key] = value
-    this.updateVariableList()
+    if (key === "variables") return null
+
+    let limits = this.getVariableLimits()
+    let isNew = !this.hasVariable(key)
+
+    if (isNew && String(key).length > limits.maxNameLength) {
+      return "Variable name is too long (max " + limits.maxNameLength + " characters)"
+    }
+
+    let oldCost = isNew ? 0 : this.getVariableCost(key, this.variables[key])
+    let growth = this.getVariableCost(key, value) - oldCost
+    if (growth > 0 && this.variableCharsUsed + growth > limits.maxTotalChars) {
+      return "Variable storage is full (limit " + (limits.maxTotalChars / 1000000) + " MB per world)"
+    }
+
+    this.storeVariable(key, value)
+    if (isNew) this.updateVariableList()
+    return null
   }
 
   getVariable(key) {
+    if (key === "variables") this.refreshVariableList()
     return this.variables[key]
   }
 
@@ -749,8 +844,12 @@ class EventHandler {
 
   removeVariable(key) {
     if (key === "variables") return
+    if (this.hasVariable(key)) {
+      this.untrackVariable(key, this.variables[key])
+    }
+    let existed = this.hasVariable(key)
     delete this.variables[key]
-    this.updateVariableList()
+    if (existed) this.updateVariableList()
   }
 
   addTrigger(data) {
@@ -1469,8 +1568,30 @@ class EventHandler {
     if (values.length < 3) return undefined;
     let value = values[1].toString();
     let string = values[2].toString();
-    let startIndex = this.getValuePosition(...values) - 1;
+    let position = this.getValuePosition(...values);
+    if (!(position >= 1)) return string;
+    let startIndex = position - 1;
     return string.slice(0,startIndex) + string.slice(startIndex + value.length);
+  }
+
+  getWordCount(...values) {
+    if (values.length === 0) return 0
+    let string = values.join(" ").toString()
+    let words = string.split(" ").filter((word) => word !== "")
+    return words.length
+  }
+
+  getValueCount(...values) {
+    if (values.length < 2) return 0
+    let value = values[0].toString()
+    let string = values.slice(1).join(",").toString()
+    if (value === "") return 0
+    return string.split(value).length - 1
+  }
+
+  getLowercase(...values) {
+    if (values.length === 0) return ""
+    return values.join(",").toString().toLowerCase()
   }
 
   getDate(...values) {
@@ -1535,11 +1656,41 @@ class EventHandler {
     return key.match(/[^a-zA-Z0-9_$]/)
   }
 
-  interpolateVariables(result, params, options = {}) {
-    for (let key in params) {
+  interpolateVariables(result, params, options = {}, variables = {}) {
+    // nested names: {{player}exp} becomes {Joeexp} (inner value goes in raw, no quotes)
+    for (let i = 0; i < 20; i++) {
+      let nested = /\{([a-zA-Z0-9_]*)\{([a-zA-Z0-9_]+)\}/.exec(result)
+      if (!nested) break
+      let innerKey = nested[2]
+      if (this.isVariableInvalid(innerKey)) break
+      let innerValue
+      if (Object.prototype.hasOwnProperty.call(variables, innerKey)) innerValue = variables[innerKey]
+      else if (params && Object.prototype.hasOwnProperty.call(params, innerKey)) innerValue = params[innerKey]
+      else break
+      result = result.slice(0, nested.index) + "{" + nested[1] + String(innerValue) + result.slice(nested.index + nested[0].length)
+    }
+
+    // Only look at the {name} and $name pieces that are actually in the text,
+    // instead of searching the text once for every variable that exists.
+    let names = new Set()
+    let match
+    let bracePattern = /\{([a-zA-Z0-9_]+)\}/g
+    while ((match = bracePattern.exec(result)) !== null) names.add(match[1])
+    let dollarPattern = /\$([a-zA-Z0-9_]+)/g
+    while ((match = dollarPattern.exec(result)) !== null) names.add(match[1])
+
+    for (let key of names) {
       if (this.isVariableInvalid(key)) continue
 
-      let value = params[key]
+      let value
+      if (Object.prototype.hasOwnProperty.call(variables, key)) {
+        if (key === "variables") this.refreshVariableList()
+        value = variables[key]
+      } else if (params && Object.prototype.hasOwnProperty.call(params, key)) {
+        value = params[key]
+      } else {
+        continue
+      }
 
       if (typeof value === 'string') {
         if (!options.dontQuoteString) {
@@ -1599,6 +1750,7 @@ class EventHandler {
       "$getEquipCount": true,
       "$getInventoryItemCount": true,
       "$getArmorEquip": true,
+      "$getSuitColor": true,
       "$add": true,
       "$subtract": true,
       "$multiply": true,
@@ -1628,6 +1780,8 @@ class EventHandler {
       "$getHour": true,
       "$getContent": true,
       "$getPlatformByCoords": true,
+      "$getDirt": true,
+      "$getBlood": true,
       "$getStructureByCoords": true,
       "$hasEffect": true,
       "$getTotalMobCount": true,
@@ -1647,6 +1801,9 @@ class EventHandler {
       "$getValueLength": true,
       "$getPushedValue": true,
       "$getRemovedValue": true,
+      "$getWordCount": true,
+      "$getValueCount": true,
+      "$getLowercase": true,
       "$getDate": true,
       "$getEntityDistance": true,
     }
@@ -1680,13 +1837,21 @@ class EventHandler {
   let safetyCounter = 0;
   const maxIterations = 100;
 
-  while (result.includes('$') && result !== previousResult && safetyCounter < maxIterations) {
+  while ((result.includes('$') || result.includes('{')) && result !== previousResult && safetyCounter < maxIterations) {
     previousResult = result;
+    result = this.convertBraceFunctions(result);
     result = this.parseAndEvalExpression(result);
     safetyCounter++;
   }
 
   return result;
+}
+
+convertBraceFunctions(text) {
+  // lets {getEquip(...)} work the same as $getEquip(...) for real functions only
+  return text.replace(/\{([a-zA-Z0-9_]+)\(([^(){}]*)\)\}/g, (whole, name, args) => {
+    return this.hasFunction('$' + name) ? '$' + name + '(' + args + ')' : whole
+  })
 }
 
 parseAndEvalExpression(expression) {
@@ -1731,9 +1896,9 @@ cleanArgument(...args) {
   interpolate(value, params, options = {}) {
     let result = options.preserveWhitespace ? value : value.trim()
 
-    let parameters = Object.assign({}, params, this.variables)
+    let parameters = params || {}
 
-    result = this.interpolateVariables(result, parameters, options)
+    result = this.interpolateVariables(result, parameters, options, this.variables)
     result = this.interpolateFunctions(result)
 
     if (!this.isImportedFromCommandBlock) {

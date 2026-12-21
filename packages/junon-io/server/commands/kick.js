@@ -28,7 +28,10 @@ class Kick extends BaseCommand {
       return
     }
 
-    if (targetPlayer.isSectorOwner()) return
+    if (targetPlayer.isSectorOwner()) {
+      caller.showChatError("unable to kick " + username)
+      return
+    }
 
     let team = targetPlayer.getTeam()  
     let result = team.kick(targetPlayer.getId(), caller)

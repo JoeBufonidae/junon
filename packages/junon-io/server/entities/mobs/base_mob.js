@@ -3043,8 +3043,15 @@ Object.assign(BaseMob.prototype, Attacker.prototype, {
 
     if (this.attackables) return this.attackables
 
-    if (this.getConstants().attackGroups) {
-      return this.getConstants().attackGroups
+    const mobConstants = this.getConstants()
+    if (mobConstants.attackGroups) {
+      if (this.status === Protocol.definition().MobStatus.Hostile &&
+          mobConstants.isNonHostile &&
+          !mobConstants.attackGroups.includes("players")) {
+        return mobConstants.attackGroups.concat("players")
+      }
+
+      return mobConstants.attackGroups
     }
 
     if (this.status === Protocol.definition().MobStatus.Obedient ||

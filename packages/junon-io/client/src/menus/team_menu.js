@@ -1668,7 +1668,7 @@ class TeamMenu extends BaseMenu {
     e.stopPropagation()
     e.preventDefault()
 
-    if (!this.activeTeam.isLeader(this.game.player)) {
+    if (!this.activeTeam.isLeader(this.game.player) && !this.game.player.isSectorOwner()) {
       this.game.displayError("Permission Denied", { warning: true })
       return
     }
@@ -1732,7 +1732,7 @@ class TeamMenu extends BaseMenu {
     this.activeRoleId = roleId
     let result = ""
 
-    if (parseInt(roleId) <= 3 || !this.game.player.isLeader()) {
+    if (parseInt(roleId) <= 3 || !(this.game.player.isLeader() || this.game.player.isSectorOwner())) {
       this.el.querySelector(".role_name_label").style.display = 'block'
       this.el.querySelector(".role_name_edit").style.display = 'none'
       this.el.querySelector(".delete_role_btn").style.display = 'none'
@@ -1809,7 +1809,7 @@ class TeamMenu extends BaseMenu {
     this.renderPrivacy(team)
     this.renderMembers(team)
 
-    if (team.isLeader(this.game.player)) {
+    if (team.isLeader(this.game.player) || this.game.player.isSectorOwner()) {
       this.el.querySelector(".new_role_btn").style.display = 'inline-block'
     } else {
       this.el.querySelector(".new_role_btn").style.display = 'none'
@@ -1897,7 +1897,7 @@ class TeamMenu extends BaseMenu {
   }
 
   renderRenameBtn(team) {
-    if (!this.isLeader(team, this.game.player)) {
+    if (!this.isLeader(team, this.game.player) && !(this.game.main.isModerator() && team.isSectorOwner())) {
       this.el.querySelector(".rename_btn").style.display = 'none'
     } else {
       this.el.querySelector(".rename_btn").style.display = 'inline-block'
@@ -1969,7 +1969,7 @@ class TeamMenu extends BaseMenu {
     this.el.querySelector(".member_list").innerHTML = this.createMemberListHTML(playerList)
     if (!this.activeTeam) return
 
-    if (game.player.getRole().permissions["ChangeRoles"]) {
+    if (game.player.getRolePermissions()["ChangeRoles"]) {
       let offlinePlayerList = Object.values(team.offlineMembers)
       if (offlinePlayerList.length > 0) {
         this.el.querySelector(".offline_member_list").innerHTML = this.createMemberListHTML(offlinePlayerList, { offline: true })
@@ -1983,7 +1983,7 @@ class TeamMenu extends BaseMenu {
       this.el.querySelector(".offline_member_list_container").style.display = 'none'
     }
 
-    if (game.player.getRole().permissions["Ban"]) {
+    if (game.player.isSectorOwner() || game.player.getRolePermissions()["Ban"]) {
       let sectorBanList = Object.values(this.game.sector.sectorBans)
       if (sectorBanList.length > 0) {
         this.el.querySelector(".ban_member_list").innerHTML = this.createBanListHTML(sectorBanList)
@@ -2059,7 +2059,10 @@ class TeamMenu extends BaseMenu {
     let isTeamCreator = this.activeTeam.isCreator(this.game.player)
     if (isTeamCreator) return true
 
-    return this.activeTeam.isAdmin(this.game.player) &&
+    let canChangeRoles = this.activeTeam.isAdmin(this.game.player) ||
+                         this.game.player.getRolePermissions()["ChangeRoles"]
+
+    return canChangeRoles &&
            !this.activeTeam.isLeader(member) &&
            !this.activeTeam.isCreator(member) &&
            !this.isMe(member)
@@ -2111,6 +2114,10 @@ class TeamMenu extends BaseMenu {
   buildRoleSelect(member) {
     let roleSelection = "<select class='member_role_select ui_select'>"
 
+    if (!this.game.roles[member.roleType]) {
+      roleSelection += "<option value='' disabled selected>No role</option>"
+    }
+
     for (let roleId in this.game.roles) {
       let role = this.game.roles[roleId]
       let option = this.buildOption(member, role.id, role.name)
@@ -2137,7 +2144,7 @@ class TeamMenu extends BaseMenu {
 
       let actionBtns = ""
 
-      let roleName = this.game.roles[member.roleType] && this.game.roles[member.roleType].name
+      let roleName = (this.game.roles[member.roleType] && this.game.roles[member.roleType].name) || "No role"
       let roleLabel = `<span class='member_role'>${roleName.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`
 
       let roleSelection = this.buildRoleSelect(member)
@@ -2188,14 +2195,28 @@ class TeamMenu extends BaseMenu {
     return ul
   }
 
+  escapeBanText(value) {
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;")
+  }
+
+  getBanDetailsHTML(sectorBan) {
+    let esc = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;")
+    let days = sectorBan.dayCount ? sectorBan.dayCount + (sectorBan.dayCount === 1 ? " day" : " days") : "Permanent"
+    let parts = [days]
+    if (sectorBan.reason) parts.push("Reason: " + esc(sectorBan.reason))
+    if (sectorBan.bannedBy) parts.push("By: " + esc(sectorBan.bannedBy))
+    return "<div class='ban_details'>" + parts.join(" | ") + "</div>"
+  }
+
   createBanListHTML(banList) {
     let ul = "<ul>"
 
     banList.forEach((sectorBan) => {
       if (sectorBan.username) {
         let li = "<li class='banned_member' data-ban-id='" + sectorBan.id + "'>" +
-                   "<span class='banned_username'>" + sectorBan.username + "</span>" +
+                   "<span class='banned_username'>" + this.escapeBanText(sectorBan.username) + "</span>" +
                    "<span class='unban_btn'>" + i18n.t('unban') + "</span>" +
+                   this.getBanDetailsHTML(sectorBan) +
                  "</li>"
         ul += li
       }
