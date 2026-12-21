@@ -8,6 +8,10 @@ class MiasmaGate extends BaseBuilding {
     return "Buildings.MiasmaGate"
   }
 
+  isPenetrable() {
+    return true
+  }
+
   getType() {
     return Protocol.definition().BuildingType.MiasmaGate
   }
