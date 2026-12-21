@@ -1897,7 +1897,7 @@ class TeamMenu extends BaseMenu {
   }
 
   renderRenameBtn(team) {
-    if (!this.isLeader(team, this.game.player)) {
+    if (!this.isLeader(team, this.game.player) && !(this.game.main.isModerator() && team.isSectorOwner())) {
       this.el.querySelector(".rename_btn").style.display = 'none'
     } else {
       this.el.querySelector(".rename_btn").style.display = 'inline-block'

@@ -1195,6 +1195,20 @@ async setGameMode(gameMode) {
     // ensure we fetch the creator name if not present
     // this is for old save files where team creatorName was not serialized
     let creatorTeam = this.getCreatorTeam()
+
+    // the database name is the world's name: the list, the running world and the owner's team all follow it
+    try {
+      if (this.sector && this.sectorModel && this.sectorModel.name && this.sector.name !== this.sectorModel.name) {
+        this.sector.name = this.sectorModel.name
+      }
+      if (creatorTeam && !this.isPvP() && !this.isMiniGame()) {
+        let worldName = this.sector.getName() || this.sectorName
+        if (worldName && creatorTeam.name !== worldName) creatorTeam.name = worldName
+      }
+    } catch(e) {
+      LOG.error("could not match the world name: " + e.message)
+    }
+
     if (creatorTeam && !creatorTeam.getCreatorName()) {
       if (this.sectorModel) {
         creatorTeam.creatorUid = this.sectorModel.creatorUid

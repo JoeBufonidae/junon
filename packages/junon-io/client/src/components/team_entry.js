@@ -169,8 +169,15 @@ class TeamEntry {
     this.el.dataset.ip = ip
   }
 
+  // a world with no name shows its default name, "Sector <id>", the same as inside the game
+  getNameOrDefault(name) {
+    if (name) return name
+    let id = this.data && (this.data.sectorId || this.data.uid)
+    return id ? "Sector " + id : ""
+  }
+
   setName(name, gameMode) {
-    name = name || ""
+    name = this.getNameOrDefault(name)
     let maxLength = 40
     let displayName = ""
     if (gameMode && gameMode !== 'pvp') {
@@ -198,9 +205,23 @@ class TeamEntry {
     el.innerText = i18n.t(gameMode.charAt(0).toUpperCase() + gameMode.slice(1))
   }
 
+  // worlds report the day as daysAlive and teams as dayCount: accept both, and never show "undefined"
+  getDays(team) {
+    let days = team ? (team.daysAlive != null ? team.daysAlive : team.dayCount) : null
+    if (days == null || days === "" || isNaN(Number(days))) {
+      console.warn("[day count missing]", team)
+      return this.dayCount != null ? this.dayCount : null
+    }
+    return days
+  }
+
+  getDayText(days) {
+    return days == null ? "Day ?" : "Day " + days
+  }
+
   setDayCount(dayCount) {
-    this.el.dataset.days = dayCount
-    this.el.querySelector(".team_day_text").innerText = "Day " + dayCount
+    this.el.dataset.days = dayCount != null ? dayCount : "?"
+    this.el.querySelector(".team_day_text").innerText = this.getDayText(dayCount)
     this.dayCount = dayCount
   }
 
@@ -209,7 +230,7 @@ class TeamEntry {
   }
 
   setColonyName(name, gameMode) {
-    name = name || ""
+    name = this.getNameOrDefault(name)
     let maxLength = 40
     let displayName = ""
     if (gameMode && gameMode !== 'pvp') {
@@ -221,8 +242,8 @@ class TeamEntry {
   }
 
   setDaysAlive(daysAlive) {
-    this.el.dataset.days = daysAlive
-    this.el.querySelector(".team_day_text").innerText = "Day " + daysAlive
+    this.el.dataset.days = daysAlive != null ? daysAlive : "?"
+    this.el.querySelector(".team_day_text").innerText = this.getDayText(daysAlive)
   }
 
   setMemberCount(count) {
@@ -274,12 +295,12 @@ class TeamEntry {
 
     if (this.isTopColony) {
       this.setColonyName(team.name, team.gameMode)
-      this.setDaysAlive(team.daysAlive)
+      this.setDaysAlive(this.getDays(team))
       this.setMemberCount(this.getMemberCount())
       this.setPrivacy(team.isPrivate)
     } else {
       this.setName(team.name, team.gameMode)
-      this.setDayCount(team.daysAlive)
+      this.setDayCount(this.getDays(team))
       this.setMemberCount(this.getMemberCount())
       this.setSectorNameById(team.sectorId)
       this.setPrivacy(team.isPrivate)

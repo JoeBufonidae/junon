@@ -200,7 +200,7 @@ class Team extends BaseTransientEntity {
 
   applyData(data) {
     this.ip = this.game.server.getHost()
-    this.setName(data.name)
+    this.setName(data.name, { isInitial: true })
     this.joinable = !!data.joinable
     this.dayCount = data.dayCount || 1
 
@@ -270,6 +270,22 @@ class Team extends BaseTransientEntity {
   setCreator(player) {
     this.creatorUid = player.getUid()
     this.creatorName = player.getName()
+    this.matchWorldName()
+  }
+
+  // the owner team's name IS the world's name, so a world that was never named shows its default name
+  // ("Sector <id>") everywhere instead of the owner's own name. Sets the name directly: no database write.
+  matchWorldName() {
+    try {
+      if (!this.isSectorOwner()) return
+      if (this.game.isPvP() || this.game.isMiniGame() || this.game.isTutorial) return
+      let ownerTeam = this.game.getCreatorTeam()
+      if (ownerTeam && ownerTeam !== this) return
+      let worldName = (this.sector && this.sector.getName && this.sector.getName()) || this.game.sectorName
+      if (worldName && this.name !== worldName) this.name = worldName
+    } catch(e) {
+      LOG.error("could not match the team name to the world name: " + e.message)
+    }
   }
 
   getRandomRoom() {
@@ -568,10 +584,10 @@ class Team extends BaseTransientEntity {
     return this.joinable
   }
 
-  setName(name) {
+  setName(name, options = {}) {
     this.name = this.getNormalizedName(name)
     this.onTeamChanged()
-    this.onTeamNameChanged()
+    this.onTeamNameChanged(options)
   }
 
   getNormalizedName(name) {
@@ -659,13 +675,14 @@ class Team extends BaseTransientEntity {
     }
   }
 
-  async onTeamNameChanged() {
+  async onTeamNameChanged(options = {}) {
     if (this.game.sectorModel &&
         this.game.sectorModel.name === this.name) {
       return
     }
 
-    if (this.shouldTeamNameChangeSectorName()) {
+    // only a real rename (pencil, /team rename) changes the world's name; loading a saved team never does
+    if (!options.isInitial && this.shouldTeamNameChangeSectorName()) {
       await this.updateDatabaseSectorName()
       this.sector.setName(this.name)
     }
@@ -689,6 +706,8 @@ class Team extends BaseTransientEntity {
 
     if (sectorModel) {
       await sectorModel.update({ name: this.name })
+      // the world keeps its own copy of the database row: keep it current so renaming back to an earlier name still saves
+      if (this.game.sectorModel) this.game.sectorModel.name = this.name
     }
   }
 

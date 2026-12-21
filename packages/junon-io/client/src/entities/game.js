@@ -2362,7 +2362,7 @@ class Game {
     return {
       "name": name,
       "creatorUid": this.creatorUid,
-      "daysAlive": this.day,
+      "daysAlive": this.day != null ? this.day : (sectorEntry ? sectorEntry.data.daysAlive : undefined),
       "screenshot": null,
       "uid": this.sector.uid
     }

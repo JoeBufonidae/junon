@@ -498,8 +498,11 @@ class RemoteEventHandler {
   onEditTeam(player, data, socket) {
     let team = player.game.teams[data.id]
     if (!team) return
-    if (!team.hasMember(player)) return
-    if (!player.canEditTeam() && !player.isSectorOwner()) return
+    // game devs can rename a world (its owner's team) in any world, and change nothing else there
+    let isStaffRename = player.isGameDev() && team.isSectorOwner()
+    if (!team.hasMember(player) && !isStaffRename) return
+    let canEdit = player.canEditTeam() || player.isSectorOwner()
+    if (!canEdit && !isStaffRename) return
     if (data.hasOwnProperty("name")) {
       let maxNameLength = 40
       let name = data.name.slice(0, maxNameLength)
@@ -514,11 +517,13 @@ class RemoteEventHandler {
         team.setName(name)
       }
     }
-    if (data.hasOwnProperty("isPrivate")) {
-      team.setPrivate(data.isPrivate)
-    }
-    if (data.hasOwnProperty("permission")) {
-      team.editPermission(data.permission, data.roleId, data.isEnabled)
+    if (canEdit) {
+      if (data.hasOwnProperty("isPrivate")) {
+        team.setPrivate(data.isPrivate)
+      }
+      if (data.hasOwnProperty("permission")) {
+        team.editPermission(data.permission, data.roleId, data.isEnabled)
+      }
     }
   }
   onTeleportRequest(player, data, socket) {

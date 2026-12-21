@@ -21,7 +21,7 @@ class UserProfileMenu extends BaseMenu {
 
       let data = {
         name: sector.name,
-        daysAlive: sector.dayCount,
+        daysAlive: (sector.dayCount != null ? sector.dayCount : (sector.daysAlive != null ? sector.daysAlive : "?")),
         sectorId: sector.uid
       }
 
@@ -82,7 +82,7 @@ class UserProfileMenu extends BaseMenu {
     if (sector && !sector.isPrivate) {
       document.querySelector("#user_profile_menu .visit_colony_btn").style.display = 'inline-block'
       document.querySelector("#user_profile_menu .colony_name").innerText = sector.name
-      document.querySelector("#user_profile_menu .colony_day_count").innerText = sector.dayCount
+      document.querySelector("#user_profile_menu .colony_day_count").innerText = (sector.dayCount != null ? sector.dayCount : (sector.daysAlive != null ? sector.daysAlive : "?"))
     } else {
       document.querySelector("#user_profile_menu .visit_colony_btn").style.display = 'none'
     }

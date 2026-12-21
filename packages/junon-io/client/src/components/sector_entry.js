@@ -87,7 +87,7 @@ class SectorEntry {
   }
 
   setName(name) {
-    this.el.querySelector(".info_name").innerText = name
+    this.el.querySelector(".info_name").innerText = name || ("Sector " + this.getId())
   }
 
   setPlayerCount(count) {
@@ -95,7 +95,7 @@ class SectorEntry {
   }
 
   setOccupancy(occupancy) {
-    this.el.querySelector(".sector_occupancy").innerText = `${occupancy}` 
+    this.el.querySelector(".sector_occupancy").innerText = (occupancy == null ? "?" : `${occupancy}`) 
   }
 
   getPlayerCount() {
