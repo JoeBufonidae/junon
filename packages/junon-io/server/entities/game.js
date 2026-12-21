@@ -2712,9 +2712,19 @@ async setGameMode(gameMode) {
       existingPlayer.initClientState()
       existingPlayer.removeChunkSubscriptions()
       existingPlayer.requestNewChunks()
+      this.sendZoomToResumedPlayer(existingPlayer)
     } else {
       this.getSocketUtil().emit(socket, "SessionResume", {})
     }
+  }
+
+  // a new tab has no memory of zoom limits set by command blocks, so send the world's current ones
+  sendZoomToResumedPlayer(player) {
+    const customStats = (this.sector && this.sector.entityCustomStats && this.sector.entityCustomStats[player.id]) || {}
+    const minZoom = customStats.minZoom != null ? customStats.minZoom : (player.minZoom || 0.5)
+    const maxZoom = customStats.maxZoom != null ? customStats.maxZoom : (player.maxZoom || 3)
+    const level = Number.isFinite(player.zoomLevel) ? player.zoomLevel : 1
+    player.emitSocket("SetZoom", { level: Math.max(minZoom, Math.min(maxZoom, level)), minZoom, maxZoom })
   }
 
   handleExistingLoggedInPlayer(socket, existingPlayer) {
