@@ -62,7 +62,8 @@ class SurvivalTool extends MeleeEquipment {
     const sector = targetEntity.sector
     if (sector && typeof sector.roomHasFire === "function" &&
         typeof targetEntity.hasCategory === "function" &&
-        (targetEntity.hasCategory("platform") || targetEntity.hasCategory("wall"))) {
+        (targetEntity.hasCategory("platform") || targetEntity.hasCategory("wall") ||
+         targetEntity.hasCategory("door") || targetEntity.hasCategory("vent"))) {
       if (sector.getRoomsOfEntity(targetEntity).some((room) => { return sector.roomHasFire(room) })) {
         if (typeof player.showError === "function") player.showError("Can't deconstruct during a fire")
         return false
