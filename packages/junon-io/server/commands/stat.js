@@ -104,6 +104,24 @@ class Stat extends BaseCommand {
     let entity = this.game.getPlayerByNameOrId(type) || this.game.getEntity(id)
     if (entity) {
       if (!entity.isMob() && !entity.isBuilding() && !entity.isPlayer() && !entity.isItem()) return
+      if (entity.isPlayer() && keyValueMap.maxHealthPenalty !== undefined) {
+        // live value (oxygen and hunger damage change it), so it is set on the player and not saved as a custom stat
+        const value = parseInt(keyValueMap.maxHealthPenalty)
+        const baseMax = entity.getBaseMaxHealth()
+        if (isNaN(value) || value < 0 || value > baseMax) {
+          caller.showChatError("valid value for maxHealthPenalty is [0-" + baseMax + "]")
+          return
+        }
+        entity.maxHealthPenalty = value
+        entity.onStateChanged("maxHealthPenalty")
+        entity.setHealth(entity.health) // clamps health to the new usable max
+        entity.onStateChanged("health")
+        delete keyValueMap.maxHealthPenalty
+        if (Object.keys(keyValueMap).length === 0) {
+          caller.showChatSuccess(this.formatEntityStat(entity))
+          return
+        }
+      }
       let stat = this.getEntityStat(entity)
       this.modifyStat(stat, keyValueMap, caller)
       if (entity.isPlayer() && stat.minZoom > stat.maxZoom) {
@@ -115,9 +133,7 @@ class Stat extends BaseCommand {
       }
       this.sector.setCustomEntityStat(entity.id, stat)
       if (entity.isPlayer()) {
-        if (entity.health > stat.health) {
-          entity.setHealth(stat.health) // keep current health within the new max so clients do not clamp it and show a fake damage effect
-        }
+        entity.setHealth(entity.health) // keep current health within the new usable max (base max minus penalty) so clients do not clamp it and show a fake damage effect
         entity.setViewDistance(stat.fovRange)
         entity.emitSocket("SetZoom", {
           level: entity.zoomLevel || 1,
@@ -178,6 +194,8 @@ class Stat extends BaseCommand {
       return "[0.1-10]"
     } else if (key === 'fovRange') {
       return "[1-8192]"
+    } else if (key === 'maxHealthRegen') {
+      return "[0-9999] (0 turns regen off)"
     } else if (key === 'fovImmunity') {
       return "[true/false or 1/0]"
     }
@@ -207,6 +225,8 @@ class Stat extends BaseCommand {
         return parseFloat(value) >= 0.1 && parseFloat(value) <= 10
       case 'fovRange':
         return Number.isInteger(value) && value >= 1 && value <= 8192
+      case 'maxHealthRegen':
+        return Number.isInteger(value) && value >= 0 && value <= 9999
       default: return;
     }
   }
@@ -259,11 +279,12 @@ class Stat extends BaseCommand {
     if (entity.isPlayer()) {
       const custom = this.sector.entityCustomStats[entity.id] || {}
       return {
-        health: custom.health != null ? custom.health : entity.getMaxHealth(),
+        health: custom.health != null ? custom.health : entity.getBaseMaxHealth(),
         minZoom: custom.minZoom != null ? custom.minZoom : (entity.minZoom || 0.5),
         maxZoom: custom.maxZoom != null ? custom.maxZoom : (entity.maxZoom || 3),
         fovRange: custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance(),
-        fovImmunity: custom.fovImmunity === true
+        fovImmunity: custom.fovImmunity === true,
+        maxHealthRegen: custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
       }
     }
 
@@ -374,6 +395,8 @@ class Stat extends BaseCommand {
         stats['maxZoom'] = custom.maxZoom != null ? custom.maxZoom : (entity.maxZoom || 3)
         stats['fovRange'] = custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance()
         stats['fovImmunity'] = custom.fovImmunity === true
+        stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
+        stats['maxHealthRegen'] = custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
       } else if (entity.isMob()) {
         stats['health'] = this.sector.entityCustomStats[entity.id].health
         stats['damage'] = this.sector.entityCustomStats[entity.id].damage
@@ -407,11 +430,13 @@ class Stat extends BaseCommand {
           stats['range'] = entity.getAttackRange()
         }
       } else if (entity.isPlayer()) {
-        stats['health'] = entity.getMaxHealth()
+        stats['health'] = entity.getBaseMaxHealth()
         stats['minZoom'] = entity.minZoom || 0.5
         stats['maxZoom'] = entity.maxZoom || 3
         stats['fovRange'] = entity.getMaxViewDistance()
         stats['fovImmunity'] = false
+        stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
+        stats['maxHealthRegen'] = entity.getDefaultMaxHealthRegen()
       } else if (entity.isWeapon()) {
         stats['damage'] = entity.getDamage()
         stats['range'] = entity.getAttackRange()

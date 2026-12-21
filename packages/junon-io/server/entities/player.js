@@ -4625,6 +4625,16 @@ class Player extends BaseEntity {
     this.setStamina(this.stamina - amount)
   }
 
+  getDefaultMaxHealthRegen() {
+    return this.getNeedsDamageSettings().maxHealthRecoveryAmount
+  }
+
+  // penalty recovered each recovery tick: /stat <player> maxHealthRegen:N (0 = never recovers)
+  getMaxHealthRegenAmount() {
+    const custom = this.sector && this.sector.entityCustomStats[this.id]
+    return custom && custom.maxHealthRegen != null ? custom.maxHealthRegen : this.getDefaultMaxHealthRegen()
+  }
+
   // Lost max health slowly comes back while no oxygen or hunger damage is being taken
   recoverMaxHealth() {
     if (!this.maxHealthPenalty) return
@@ -4640,7 +4650,10 @@ class Player extends BaseEntity {
     const lastDamage = this.lastNeedsDamageTimestamp
     if (lastDamage !== undefined && this.game.timestamp - lastDamage < interval) return
 
-    this.maxHealthPenalty = Math.max(0, this.maxHealthPenalty - settings.maxHealthRecoveryAmount)
+    const regenAmount = this.getMaxHealthRegenAmount()
+    if (!(regenAmount > 0)) return
+
+    this.maxHealthPenalty = Math.max(0, this.maxHealthPenalty - regenAmount)
     this.onStateChanged("maxHealthPenalty")
     this.onStateChanged("health")
   }
