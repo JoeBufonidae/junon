@@ -12,13 +12,16 @@ class Dynamite extends HandEquipment {
     let sourcePoint = user.game.pointFromDistance(user.getX(), user.getY(), distanceFromUser, user.getRadAngle())
     let destination = { x: options.targetX, y: options.targetY }
     // if distance exceeds limit
-    let rangeLimit = this.prototype.getRange()
+    // /stat saves a stack's stats under its item id, and a type-wide stat under the type
+    let itemStats = user.sector && ((options.item && user.sector.entityCustomStats[options.item.id]) || user.sector.itemCustomStats[this.prototype.getType()]) || null
+    let rangeLimit = itemStats && itemStats.range != null ? itemStats.range : this.prototype.getRange()
     let targetDistance = user.game.distance(sourcePoint[0], sourcePoint[1], destination.x, destination.y)
     if (targetDistance > rangeLimit) {
-      destination = user.getShootTarget(this)
+      destination = user.getShootTarget(this, undefined, rangeLimit)
     }
 
-    let damage = this.prototype.getEquipmentDamage() * user.getDamageMultiplier()
+    let baseDamage = itemStats && itemStats.damage != null ? itemStats.damage : this.prototype.getEquipmentDamage()
+    let damage = baseDamage * user.getDamageMultiplier()
 
     let weapon = {
       owner: user,
