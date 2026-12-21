@@ -51,7 +51,7 @@ class MolotovCocktail extends BaseProjectile {
         }
       }
       if (!onStructureOrPlatform) {
-        if (!platform.isOwnedBy(this.owner)) {
+        {
           let level = Math.floor(Math.random() * 4)
           platform.addFire(platform.getEffectLevel("fire") + level, { forceFlamable: true })
         }

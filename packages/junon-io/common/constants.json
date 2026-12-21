@@ -4019,6 +4019,10 @@
       "description": "Shoots 5 beams of charged energy"
     },
     "MolotovCocktail": {
+      "requirements": {
+        "Beer": 1,
+        "Cloth": 1
+      },
       "parent": "Equipments.MeleeEquipment",
       "isWeapon": true,
       "isThrowable": true,
@@ -4030,10 +4034,6 @@
       "stats": {
         "damage": 5,
         "range": 256
-      },
-      "requirements": {
-        "Beer": 1,
-        "Cloth": 1
       },
       "description": "Throwable item that creates an area of flames"
     },
@@ -7601,7 +7601,7 @@
       "parent": "Terrains.BaseTerrain",
       "description": "Oil",
       "categories": {"oil": true},
-      "speedMultiplier": 0.5,
+      "speedMultiplier": 0.3,
       "isInteractable": true,
       "showLiquidTrail": true,
       "liquidTrailColor": "#333333",

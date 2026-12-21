@@ -52,7 +52,8 @@ class Flame extends CollidableProjectile {
       let canBeDamaged = weaponOrOwner.canDamage(entity)
       if (entity.isFlamable() && canBeDamaged) {
         entity.damage(this.getDamage(entity), this, this)
-        entity.addFire()
+        // outside an oxygenated room it burns (damage) but gets no lingering fire effect
+        if (typeof entity.isInOxygenatedRoom !== "function" || entity.isInOxygenatedRoom()) entity.addFire()
       }
     })
 

@@ -17,6 +17,9 @@ const FIRE_SMOKE = {
 const BURN_TINT = {
   COLOR: 0xff6d6d,        // color of the red layer drawn over a burning building
   ALPHA: 0.55,            // how strong the red is (0 = invisible, 1 = solid)
+  TINT_BUILDINGS: true,  // red tint on burning buildings and structures
+  TINT_FLOORS: true,     // red tint on burning floors, soil and lattice
+  TINT_CORPSES: true,     // red tint on burning corpses
 }
 
 // Damage indicators for burning buildings: each one on screen shows a floating -1 once a second.
@@ -101,8 +104,8 @@ class Fire extends BaseEffect {
   }
 
   shouldEmitSmoke() {
-    // buildings and floors only: not players, mobs or terrain
-    return !this.isTargetLivingEntity() && !this.affectedEntity.isTerrain()
+    // buildings, floors and terrain: not players or mobs
+    return !this.isTargetLivingEntity()
   }
 
   startSmoke() {
@@ -135,6 +138,15 @@ class Fire extends BaseEffect {
     if (this.isTargetLivingEntity() || entity.isTerrain()) return
     if (this.burnOverlay) return
     if (!entity.sprite) return
+
+    // each kind of thing has its own switch in BURN_TINT
+    if (this.isTargetCorpse()) {
+      if (!BURN_TINT.TINT_CORPSES) return
+    } else if (entity.hasCategory && entity.hasCategory("platform")) {
+      if (!BURN_TINT.TINT_FLOORS) return
+    } else if (!BURN_TINT.TINT_BUILDINGS) {
+      return
+    }
 
     // Prefer a copy of the building's own picture, so the red follows its real outline.
     // The copy is a child of that sprite, so it shares its size, position and rotation.

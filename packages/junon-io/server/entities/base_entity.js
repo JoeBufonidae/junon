@@ -1759,6 +1759,12 @@ if (isFiveSecondInterval) {
     const isOneSecondInterval = this.game.timestamp % Constants.physicsTimeStep === 0
     if (!isOneSecondInterval) return
 
+    // buildings and floors burn only in an oxygenated room (lava excepted)
+    if (this.isBuilding() && !this.isLava() && this.sector.settings["isOxygenEnabled"] !== false && !this.isInOxygenatedRoom()) {
+      this.reduceFire() // without oxygen the fire dies down one level per second
+      return
+    }
+
     this.isFireTick = true
     this.applyFireDamage()
     this.isFireTick = false
@@ -1808,6 +1814,18 @@ if (isFiveSecondInterval) {
 
   applyFireDamage() {
     this.setHealth(this.health - 1)
+  }
+
+  isInOxygenatedRoom() {
+    // walls, doors and vents sit on room borders and touch several rooms: any oxygenated one counts
+    if (this.rooms && Object.keys(this.rooms).length > 0) {
+      return Object.values(this.rooms).some((room) => { return !!(room && room.isOxygenated) })
+    }
+
+    const map = this.container && this.container.platformMap
+    const tile = map && map.get(this.getRow(), this.getCol())
+    const room = tile && tile.room
+    return !!(room && room.isOxygenated)
   }
 
   rollFireGrowDelay() {
