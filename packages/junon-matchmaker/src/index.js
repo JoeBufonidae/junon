@@ -825,6 +825,7 @@ class MatchmakerServer {
           let results = []
           for (let lock of locks) {
             let sector = await SectorModel.findOne({ where: { uid: lock.sectorUid }, attributes: ["uid", "name", "creatorUid"] })
+            if (!sector) continue // the world was deleted: keep the lock record in the database, but do not list it
             let owner = sector && sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid }, attributes: ["username"] }) : null
             let lockedBy = lock.bannedBy ? await User.findOne({ where: { uid: lock.bannedBy }, attributes: ["username"] }) : null
             results.push({
@@ -1133,6 +1134,105 @@ class MatchmakerServer {
           ExceptionReporter.captureException(e)
           let data = { error: "Ban error" }
           res.end(JSON.stringify(data))
+        }
+      })
+    })
+
+    // finds one server-wide ban the way the Manage Bans list shows it: by IP and username
+    // (a ban with no username matches a missing or an empty one)
+    const ipBanWhere = (ip, username) => {
+      let name = String(username || "").trim()
+      return { ip: ip, username: name ? name : { [Op.or]: [null, ""] } }
+    }
+
+    app.options('/edit_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    app.options('/remove_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      res.writeHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS, DELETE')
+      res.writeHeader('Access-Control-Allow-Headers','Origin, X-Requested-With, Content-Type, Accept')
+      res.end()
+    })
+
+    // changes the days and reason of a server-wide ban. The ban keeps its original start date.
+    app.post('/edit_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "globalBan")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let ip = String(body.ip || "").trim().slice(0, 255)
+          if (!ip) {
+            res.end(JSON.stringify({ error: "Missing ban." }))
+            return
+          }
+
+          let where = ipBanWhere(ip, body.username)
+          let existing = await IpBan.findOne({ where: where })
+          if (!existing) {
+            res.end(JSON.stringify({ error: "Ban not found. It may already be removed." }))
+            return
+          }
+
+          let days = parseInt(body.dayCount, 10)
+          await IpBan.update({
+            dayCount: days > 0 ? Math.min(days, 36500) : null,
+            reason: String(body.reason || "").trim().slice(0, 255) || null
+          }, { where: where })
+
+          this.lastIpBanCacheTime = null
+          LOG.info(uid + " [edited server ban] " + ip + " " + (existing.username || ""))
+          res.end(JSON.stringify({ success: "Ban updated" }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error editing ban: " + e.message }))
+        }
+      })
+    })
+
+    // lifts a server-wide ban
+    app.post('/remove_ban', (res, req) => {
+      res.writeHeader('Access-Control-Allow-Origin','*')
+      this.readJson(res).then(async (body) => {
+        try {
+          let uid = body.idToken ? await this.getUidFromRequest(body.idToken, body.uid) : null
+          if (!uid || !Privileges.hasPower(uid, "globalBan")) {
+            res.end(JSON.stringify({ error: "Invalid credentials." }))
+            return
+          }
+
+          let ip = String(body.ip || "").trim().slice(0, 255)
+          if (!ip) {
+            res.end(JSON.stringify({ error: "Missing ban." }))
+            return
+          }
+
+          let where = ipBanWhere(ip, body.username)
+          let existing = await IpBan.findOne({ where: where })
+          if (!existing) {
+            res.end(JSON.stringify({ error: "Ban not found. It may already be removed." }))
+            return
+          }
+
+          await IpBan.destroy({ where: where })
+
+          this.lastIpBanCacheTime = null
+          LOG.info(uid + " [removed server ban] " + ip + " " + (existing.username || ""))
+          res.end(JSON.stringify({ success: "Ban removed" }))
+        }
+        catch(e) {
+          ExceptionReporter.captureException(e)
+          res.end(JSON.stringify({ error: "Error removing ban: " + e.message }))
         }
       })
     })
@@ -3145,9 +3245,20 @@ class MatchmakerServer {
       }
 
       // var arrayBuffer = new Uint8Array(saveData).buffer;
-      WorldSerializer.upload(sectorUid, saveData, () => {
+      WorldSerializer.upload(sectorUid, saveData, async () => {
         delete this.currentImports[sectorUid]
         console.log("Uploaded ..." + sectorUid)
+
+        // keep the world list in step with the name saved inside the uploaded file
+        try {
+          let fileName = sectorData.metadata && sectorData.metadata.name
+          if (typeof fileName === "string" && fileName.trim()) {
+            await SectorModel.update({ name: fileName.trim().slice(0, 255) }, { where: { uid: sectorUid } })
+          }
+        } catch(e) {
+          ExceptionReporter.captureException(e)
+        }
+
         let data = { success: "Upload success" }
         res.end(JSON.stringify(data));
       })

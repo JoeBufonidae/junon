@@ -9777,3 +9777,9 @@ body.imposter_mode .minigame_poster {
 #mod_menu_container .mod_locked_meta { color: #999; font-size: 13px; }
 #mod_menu_container .mod_locked_row .ui_btn { margin: 0; white-space: nowrap; }
 #mod_menu_container .mod_locked_status { min-height: 18px; margin: 6px 0 0; font-size: 14px; color: #bbb; }
+
+/* ---- Manage Bans: edit / remove ---- */
+.ip_ban_row .ip_ban_actions { width: 150px; }
+.ip_ban_action_btn { display: inline-block; margin-right: 12px; cursor: pointer; color: #9cf; text-decoration: underline; }
+.ip_ban_action_btn.ip_ban_remove_btn { color: #e0705a; }
+.global_ban_save_btn, .global_ban_cancel_edit_btn { float: none; }
