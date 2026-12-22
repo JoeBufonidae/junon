@@ -58,7 +58,7 @@ class Game {
 
       let sectorName
       if (sectorData.name) {
-        sectorName = this.replaceBadWords(sectorData.name).replace(/\*/g, "")
+        sectorName = this.replaceBadWords(sectorData.name)
       }
 
       this.sectorName = this.name = sectorName || `Sector ${this.sectorUid}`
@@ -1198,8 +1198,9 @@ async setGameMode(gameMode) {
 
     // the database name is the world's name: the list, the running world and the owner's team all follow it
     try {
-      if (this.sector && this.sectorModel && this.sectorModel.name && this.sector.name !== this.sectorModel.name) {
-        this.sector.name = this.sectorModel.name
+      if (this.sector && this.sectorModel && this.sectorModel.name) {
+        let censoredName = this.replaceBadWords(this.sectorModel.name)
+        if (this.sector.name !== censoredName) this.sector.name = censoredName
       }
       if (creatorTeam && !this.isPvP() && !this.isMiniGame()) {
         let worldName = this.sector.getName() || this.sectorName
@@ -2712,9 +2713,19 @@ async setGameMode(gameMode) {
       existingPlayer.initClientState()
       existingPlayer.removeChunkSubscriptions()
       existingPlayer.requestNewChunks()
+      this.sendZoomToResumedPlayer(existingPlayer)
     } else {
       this.getSocketUtil().emit(socket, "SessionResume", {})
     }
+  }
+
+  // a new tab has no memory of zoom limits set by command blocks, so send the world's current ones
+  sendZoomToResumedPlayer(player) {
+    const customStats = (this.sector && this.sector.entityCustomStats && this.sector.entityCustomStats[player.id]) || {}
+    const minZoom = customStats.minZoom != null ? customStats.minZoom : (player.minZoom || 0.5)
+    const maxZoom = customStats.maxZoom != null ? customStats.maxZoom : (player.maxZoom || 3)
+    const level = Number.isFinite(player.zoomLevel) ? player.zoomLevel : 1
+    player.emitSocket("SetZoom", { level: Math.max(minZoom, Math.min(maxZoom, level)), minZoom, maxZoom })
   }
 
   handleExistingLoggedInPlayer(socket, existingPlayer) {

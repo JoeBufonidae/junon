@@ -333,6 +333,7 @@ class EventHandler {
   }
 
   getPlatformByCoords(row, col) {
+    if (this.sector.platformMap.isOutOfBounds(row, col)) return undefined
     let platform = this.sector.platformMap.get(row, col)
     if(!platform) return ''
     let id = platform.id
@@ -343,6 +344,7 @@ class EventHandler {
   }
 
   getStructureByCoords(row, col) {
+    if (this.sector.structureMap.isOutOfBounds(row, col)) return undefined
     let structure = this.sector.structureMap.get(row, col)
     if(!structure) return ''
     let id = structure.id
@@ -350,6 +352,16 @@ class EventHandler {
     if(id) return id
 
     return ''
+  }
+
+  // returns the terrain name at a tile, like "Rock" or "CopperAsteroid"; an empty tile is sky
+  getTerrainByCoords(row, col) {
+    let Helper = require("../../common/helper")
+    if (this.sector.groundMap.isOutOfBounds(row, col)) return undefined
+    let terrain = this.sector.groundMap.get(row, col)
+    if (!terrain) return 'Sky'
+    let name = Helper.getTerrainNameById(terrain.getType())
+    return name || ''
   }
 
   getOxygen(playerId) {
@@ -1670,6 +1682,19 @@ class EventHandler {
       result = result.slice(0, nested.index) + "{" + nested[1] + String(innerValue) + result.slice(nested.index + nested[0].length)
     }
 
+    // $ nesting works like brace nesting: $var1$var2 becomes $<var1><value of var2>
+    for (let i = 0; i < 20; i++) {
+      let nested = /\$([a-zA-Z0-9_]*)\$([a-zA-Z0-9_]+)/.exec(result)
+      if (!nested) break
+      let innerKey = nested[2]
+      if (this.isVariableInvalid(innerKey)) break
+      let innerValue
+      if (Object.prototype.hasOwnProperty.call(variables, innerKey)) innerValue = variables[innerKey]
+      else if (params && Object.prototype.hasOwnProperty.call(params, innerKey)) innerValue = params[innerKey]
+      else break
+      result = result.slice(0, nested.index) + "$" + nested[1] + String(innerValue) + result.slice(nested.index + nested[0].length)
+    }
+
     // Only look at the {name} and $name pieces that are actually in the text,
     // instead of searching the text once for every variable that exists.
     let names = new Set()
@@ -1806,6 +1831,7 @@ class EventHandler {
       "$getLowercase": true,
       "$getDate": true,
       "$getEntityDistance": true,
+      "$getTerrainByCoords": true,
     }
   }
 

@@ -90,6 +90,7 @@ class MatchmakerServer {
 
   init() {
     this.onlinePlayers = {}
+    this.openSockets = {} // uid -> every open socket for that account (one per tab)
 
     this.onlinePlayersByIp = {}
     this.onlinePlayersByHost = {}
@@ -316,6 +317,14 @@ class MatchmakerServer {
       })
 
       if (socket.uid) {
+        let remaining = (this.openSockets[socket.uid] || []).filter((s) => s !== socket)
+        if (remaining.length > 0) {
+          // still open in another tab: stay online, and point online lookups at a live socket
+          this.openSockets[socket.uid] = remaining
+          if (this.onlinePlayers[socket.uid] === socket) this.onlinePlayers[socket.uid] = remaining[remaining.length - 1]
+          return
+        }
+        delete this.openSockets[socket.uid]
         delete this.onlinePlayers[socket.uid]
         User.update({ lastOnlineAt: new Date() }, { where: { uid: socket.uid } }).catch((e) => {
           ExceptionReporter.captureException(e)
@@ -561,8 +570,8 @@ class MatchmakerServer {
             ]
           },
           include: [
-            { model: User, as: 'sender', attributes:['username'] },
-            { model: User, as: 'receiver', attributes:['username'] }
+            { model: User, as: 'sender', attributes:['username', 'lastOnlineAt'] },
+            { model: User, as: 'receiver', attributes:['username', 'lastOnlineAt'] }
           ]
         })
 
@@ -830,7 +839,7 @@ class MatchmakerServer {
             let lockedBy = lock.bannedBy ? await User.findOne({ where: { uid: lock.bannedBy }, attributes: ["username"] }) : null
             results.push({
               uid: lock.sectorUid,
-              name: sector ? (sector.name || "Unnamed world") : "(deleted world)",
+              name: sector ? BadWordsFilter.replaceBadWords(sector.name || "Unnamed world") : "(deleted world)",
               owner: owner ? owner.username : "guest",
               lockedBy: lockedBy ? lockedBy.username : "unknown",
               reason: lock.reason || "",
@@ -884,7 +893,7 @@ class MatchmakerServer {
           for (let sector of worlds.values()) {
             let owner = sector.creatorUid ? await User.findOne({ where: { uid: sector.creatorUid }, attributes: ["username"] }) : null
             let lock = await BannedWorldService.getLock({ BannedWorld: BannedWorld }, sector.uid)
-            results.push({ uid: sector.uid, name: sector.name, owner: owner ? owner.username : "guest", gameMode: sector.gameMode, daysAlive: sector.daysAlive, isPrivate: !!sector.isPrivate, isLocked: !!lock })
+            results.push({ uid: sector.uid, name: BadWordsFilter.replaceBadWords(sector.name), owner: owner ? owner.username : "guest", gameMode: sector.gameMode, daysAlive: sector.daysAlive, isPrivate: !!sector.isPrivate, isLocked: !!lock })
           }
 
           res.end(JSON.stringify({ success: true, worlds: results }))
@@ -1397,6 +1406,7 @@ class MatchmakerServer {
       let uid = await this.getUidFromRequest(data.idToken, data.uid)
       if (!uid) return
 
+      this.openSockets[uid] = (this.openSockets[uid] || []).filter((s) => s !== socket).concat([socket])
       this.onlinePlayers[uid] = socket
       socket.uid = uid
 
@@ -3079,7 +3089,9 @@ class MatchmakerServer {
       })
 
       let sectorsJson = sectorList.map((model) => {
-        return model.toJSON()
+        let json = model.toJSON()
+        json.name = BadWordsFilter.replaceBadWords(json.name)
+        return json
       })
 
       res.end(JSON.stringify(sectorsJson))

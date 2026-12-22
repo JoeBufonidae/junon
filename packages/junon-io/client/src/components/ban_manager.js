@@ -20,6 +20,8 @@ class BanManager {
     if (saveBtn) saveBtn.addEventListener("click", this.saveEdit.bind(this))
     let cancelEditBtn = document.querySelector(".global_ban_cancel_edit_btn")
     if (cancelEditBtn) cancelEditBtn.addEventListener("click", this.cancelEdit.bind(this))
+    let removeEditBtn = document.querySelector(".global_ban_remove_edit_btn")
+    if (removeEditBtn) removeEditBtn.addEventListener("click", this.removeEditingBan.bind(this))
     let listBody = document.querySelector(".global_ban_list_body")
     if (listBody) listBody.addEventListener("click", this.onBanListClick.bind(this))
     document.querySelector("#ban_manager_container .cancel_btn").addEventListener("click", this.onCancelClick.bind(this))
@@ -124,7 +126,6 @@ class BanManager {
     if (this.main.hasPower("globalBan")) {
       actions = "<div class='ip_ban_col ip_ban_actions'>" +
         "<span class='ip_ban_action_btn ip_ban_edit_btn'>Edit</span>" +
-        "<span class='ip_ban_action_btn ip_ban_remove_btn'>Remove</span>" +
       "</div>"
     }
 
@@ -132,8 +133,10 @@ class BanManager {
       "<div class='ip_ban_col ip_ban_username'>" + this.escapeText(ipBan.username || ipBan.ip) + "</div>" +
       "<div class='ip_ban_col ip_ban_daycount'>" + this.escapeText(ipBan.dayCount || "") + "</div>" +
       "<div class='ip_ban_col ip_ban_reason'>" + this.escapeText(ipBan.reason || "") + "</div>" +
-      "<div class='ip_ban_col ip_ban_date'>" + formattedDate + "</div>" +
-      actions +
+      "<div class='ip_ban_col ip_ban_right'>" +
+        "<span class='ip_ban_date'>" + formattedDate + "</span>" +
+        actions +
+      "</div>" +
     "</div>"
   }
 
@@ -143,8 +146,6 @@ class BanManager {
 
     if (e.target.closest(".ip_ban_edit_btn")) {
       this.startEdit(row)
-    } else if (e.target.closest(".ip_ban_remove_btn")) {
-      this.removeBan(row)
     }
   }
 
@@ -158,6 +159,7 @@ class BanManager {
     form.querySelector(".ban_duration input").value = row.querySelector(".ip_ban_daycount").textContent
     form.querySelector(".ban_reason input").value = row.querySelector(".ip_ban_reason").textContent
     form.querySelector(".global_ban_btn").style.display = "none"
+    form.querySelector(".global_ban_remove_edit_btn").style.display = ""
     form.querySelector(".global_ban_save_btn").style.display = ""
     form.querySelector(".global_ban_cancel_edit_btn").style.display = ""
 
@@ -176,6 +178,7 @@ class BanManager {
     form.querySelector(".global_ban_btn").style.display = ""
     form.querySelector(".global_ban_save_btn").style.display = "none"
     form.querySelector(".global_ban_cancel_edit_btn").style.display = "none"
+    form.querySelector(".global_ban_remove_edit_btn").style.display = "none"
   }
 
   async saveEdit() {
@@ -189,6 +192,16 @@ class BanManager {
       username: this.editingBan.username,
       dayCount: form.querySelector(".ban_duration input").value,
       reason: form.querySelector(".ban_reason input").value
+    })
+  }
+
+  removeEditingBan() {
+    if (!this.editingBan) return
+    let who = this.editingBan.username || this.editingBan.ip
+    if (!window.confirm("Remove the server-wide ban on " + who + "?")) return
+
+    this.main.getFirebaseIdToken().then((idToken) => {
+      this.postBanAction("remove_ban", { idToken: idToken, ip: this.editingBan.ip, username: this.editingBan.username })
     })
   }
 

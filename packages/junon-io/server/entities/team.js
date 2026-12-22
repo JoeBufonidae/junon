@@ -1017,7 +1017,7 @@ class Team extends BaseTransientEntity {
     let onlineMember = this.members[memberId]
 
     let targetMember = offlineMember || onlineMember
-    if (targetMember && targetMember.uid === this.game.creatorUid) {
+    if (targetMember && targetMember.uid === this.game.creatorUid && !user.isSectorOwner()) {
       user.showError("Cannot change server owner role", { isWarning: true })
       return
     }

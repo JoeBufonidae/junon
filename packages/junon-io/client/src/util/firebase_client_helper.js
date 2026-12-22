@@ -88,7 +88,12 @@ class FirebaseClientHelper {
   }
 
   static initFirebase(callback) {
-    firebase.initializeApp(Config[env].firebase)
+    let firebaseConfig = Config[env].firebase
+    // Staging signs in through production but keeps its own database.
+    if (env === 'staging') {
+      firebaseConfig = Object.assign({}, Config.production.firebase, { databaseURL: firebaseConfig.databaseURL })
+    }
+    firebase.initializeApp(firebaseConfig)
     if (env === 'development') {
       firebase.auth().useEmulator('http://' + Config[env].firebaseEmulators.auth)
       // This legacy database SDK predates useEmulator(); the local databaseURL

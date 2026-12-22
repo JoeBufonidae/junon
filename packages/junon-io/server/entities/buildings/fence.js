@@ -12,6 +12,10 @@ class Fence extends BaseBuilding {
     return Protocol.definition().BuildingType.Fence
   }
 
+  isPenetrable() {
+    return true
+  }
+
   shouldObstruct(body) {
     if (body.entity.isPlayer()) return false
     return true

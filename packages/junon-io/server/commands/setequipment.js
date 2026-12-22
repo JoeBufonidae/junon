@@ -36,7 +36,9 @@ class SetEquipment extends BaseCommand {
     const shouldClear = !type || type === "None" || type === "Nothing"
 
     // Try to find players first, then mobs (by name or ID)
-    let targetEntities = this.getPlayersBySelector(username)
+    // getEntitiesBySelector understands selectors for mobs as well as players
+    // only players and mobs that actually have an equipment inventory (humans) can hold equipment
+    let targetEntities = this.getEntitiesBySelector(username).filter((entity) => entity.isPlayer() || (entity.isMob() && entity.equipments))
     if (targetEntities.length === 0) {
       // Try by numeric ID
       const id = parseInt(username)
@@ -56,6 +58,7 @@ class SetEquipment extends BaseCommand {
       }
     }
 
+    targetEntities = targetEntities.filter((entity) => entity.isPlayer() || entity.equipments)
     if (targetEntities.length === 0) {
       player.showChatError("No such player or mob: " + username)
       return
