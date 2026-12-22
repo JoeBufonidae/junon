@@ -333,6 +333,7 @@ class EventHandler {
   }
 
   getPlatformByCoords(row, col) {
+    if (this.sector.platformMap.isOutOfBounds(row, col)) return undefined
     let platform = this.sector.platformMap.get(row, col)
     if(!platform) return ''
     let id = platform.id
@@ -343,6 +344,7 @@ class EventHandler {
   }
 
   getStructureByCoords(row, col) {
+    if (this.sector.structureMap.isOutOfBounds(row, col)) return undefined
     let structure = this.sector.structureMap.get(row, col)
     if(!structure) return ''
     let id = structure.id
@@ -355,7 +357,7 @@ class EventHandler {
   // returns the terrain name at a tile, like "Rock" or "CopperAsteroid"; an empty tile is sky
   getTerrainByCoords(row, col) {
     let Helper = require("../../common/helper")
-    if (this.sector.groundMap.isOutOfBounds(row, col)) return 'Out of bounds'
+    if (this.sector.groundMap.isOutOfBounds(row, col)) return undefined
     let terrain = this.sector.groundMap.get(row, col)
     if (!terrain) return 'Sky'
     let name = Helper.getTerrainNameById(terrain.getType())
