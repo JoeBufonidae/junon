@@ -17,7 +17,7 @@
       "Reconnecting to a world from a new tab restores set zoom limits",
       "Grenade explosions and the grenade throw range now use the stat value",
       "The friends list no longer breaks when a friend's user data is missing",
-      "The online list is replaced on each snapshot instead of keeping stale entries",
+      "The online list is replaced on each snapshot instead of keeping stale entries"
     ]
   }
 }
