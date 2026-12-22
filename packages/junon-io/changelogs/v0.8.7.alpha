@@ -1,0 +1,23 @@
+{
+  "version": "v0.8.7.alpha",
+  "date": "December 22, 2026",
+  "title": "Some small stuff and fixes- by BigTforLife",
+  "content": {
+    "features": [
+      "Lot of stuff that will make moderation easier and more effective",
+      "Friends list sorts offline friends by when they were last online",
+      "/setequipment accepts mob selectors like @m and @m[type=human]",
+      "Added $getTerrainByCoords(row, col) command block function",
+      "Projectiles now travel through miasma gates and fences"
+    ],
+    "bugs": [
+      "fixed $var1$var2 nested variable names not resolving the same way {var1{var2}} does",
+      "Fixed world owner not being able to change their own role from the team menu",
+      "Bad words in world names are censored",
+      "Reconnecting to a world from a new tab restores set zoom limits",
+      "Grenade explosions and the grenade throw range now use the stat value",
+      "The friends list no longer breaks when a friend's user data is missing",
+      "The online list is replaced on each snapshot instead of keeping stale entries",
+    ]
+  }
+}
