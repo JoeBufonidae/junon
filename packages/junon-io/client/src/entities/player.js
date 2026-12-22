@@ -804,6 +804,55 @@ class Player extends BaseEntity {
 
   }
 
+  // ---- Tuning: a suit held in hand ----
+  getHeldSuitSettings() {
+    return {
+      size: 46,     // longest side of the held icon, in pixels
+      offsetX: 42,  // how far in front of the player it is drawn
+      offsetY: 20
+    }
+  }
+
+  isArmorKlass(klass) {
+    let proto = klass && klass.prototype
+    while (proto) {
+      if (proto.constructor && proto.constructor.name === "ArmorEquipment") return true
+      proto = Object.getPrototypeOf(proto)
+    }
+    return false
+  }
+
+  // a plain picture of the suit's inventory icon: none of the worn-suit effects (hand tint, light, oxygen)
+  buildHeldArmor(data) {
+    const settings = this.getHeldSuitSettings()
+    const sprite = new PIXI.Sprite(PIXI.Texture.EMPTY)
+    sprite.anchor.set(0.5)
+    // size it only once the picture has loaded, so the first hold matches later ones
+    const image = new Image()
+    image.onload = () => {
+      if (!sprite.parent) return // switched away before it loaded
+      sprite.texture = new PIXI.Texture(new PIXI.BaseTexture(image))
+      sprite.scale.set(settings.size / Math.max(sprite.texture.width, sprite.texture.height))
+    }
+    image.src = this.game.getImageSrcForItemType(data.type)
+    sprite.position.set(settings.offsetX, settings.offsetY)
+
+    this.handEquipContainer.addChild(sprite)
+
+    return {
+      id: data.id,
+      sprite: sprite,
+      syncWithServer: () => {},
+      onPostEquip: () => {},
+      animate: () => {},
+      stopAnimation: () => {},
+      remove: () => {
+        if (sprite.parent) sprite.parent.removeChild(sprite)
+        sprite.destroy()
+      }
+    }
+  }
+
   renderEquipment(data) {
     const index = data.index
 
@@ -824,7 +873,8 @@ class Player extends BaseEntity {
     if (!existingEquipment) {
       // init equipment
       data.user = this
-      this.equipments[index] = Item.getKlass(data.type).build(this.game, data)
+      const isHeldArmor = index === Protocol.definition().EquipmentRole.Hand && this.isArmorKlass(Item.getKlass(data.type))
+      this.equipments[index] = isHeldArmor ? this.buildHeldArmor(data) : Item.getKlass(data.type).build(this.game, data)
       this.equipments[index].onPostEquip()
 
       // render UI slot

@@ -6633,7 +6633,8 @@ class Player extends BaseEntity {
     // reset hand equip
     this.equipments.removeAt(Protocol.definition().EquipmentRole.Hand)
 
-    if (item && item.isUsableEquipment()) {
+    // armor is not "usable", but a held suit goes in the Hand slot too so other players see it
+    if (item && (item.isUsableEquipment() || item.isArmor())) {
       // we create a new item since its also gonna be stored in new storage "equipments"
       // and thus it needs a new index different from the index in "inventory"
       // but it still references the same equipment instance

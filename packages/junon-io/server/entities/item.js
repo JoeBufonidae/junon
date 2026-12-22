@@ -234,7 +234,7 @@ class Item extends BaseTransientEntity {
 
   isArmor() {
     const klass = this.getKlass(this.type)
-    return klass && klass.prototype.isArmor()
+    return !!(klass && typeof klass.prototype.isArmor === "function" && klass.prototype.isArmor())
   }
 
   isDismantler() {
