@@ -14,8 +14,12 @@ module.exports = function firebaseOptions(environment, applicationDefault) {
     }
   }
 
-  return {
+  const options = {
     credential: applicationDefault(),
     databaseURL: config.firebase.databaseURL
   }
+  // Staging accepts production logins while keeping its own database.
+  // Verifying a login only needs the project name, not production keys.
+  if (environment === 'staging') options.projectId = Config.production.firebase.projectId
+  return options
 }
