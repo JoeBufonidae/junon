@@ -4365,7 +4365,7 @@ class Player extends BaseEntity {
     return {
       defaultSeconds: 5,          // time to put armor on or take it off; one armor can override it with "equipDelaySeconds" in constants.json (0 = instant)
       cancelOnMove: true,         // moving while putting armor on or taking it off cancels it
-      suitStationMultiplier: 0.5  // using a suit station takes this fraction of that time
+      suitStationSeconds: 1       // putting a suit in or taking one out at a suit station always takes this long
     }
   }
 

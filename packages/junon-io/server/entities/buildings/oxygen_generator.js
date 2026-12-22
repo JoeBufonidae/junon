@@ -25,22 +25,23 @@ class OxygenGenerator extends BaseBuilding {
   }
 
   interact(user) {
-    let handEquipment = user.getHandEquipment()
+    // water bottles no longer fill the generator (water only comes in through pipes); branch kept commented out
+    // let handEquipment = user.getHandEquipment()
 
-    if (handEquipment && handEquipment.getType() === Protocol.definition().BuildingType.WaterBottle) {
-      // when you do fill, count as 1 operation. dont make armor request oxygen
-      if (handEquipment.hasEnoughWater()) {
-        const oxygenNetwork = this.getOxygenNetwork()
-        oxygenNetwork.fillResource(handEquipment)
-        handEquipment.drainSample()
+    // if (handEquipment && handEquipment.getType() === Protocol.definition().BuildingType.WaterBottle) {
+    //   // when you do fill, count as 1 operation. dont make armor request oxygen
+    //   if (handEquipment.hasEnoughWater()) {
+    //     const oxygenNetwork = this.getOxygenNetwork()
+    //     oxygenNetwork.fillResource(handEquipment)
+    //     handEquipment.drainSample()
 
-        this.getPlacer() && this.getPlacer().progressTutorial("main", 6)
-        if (user && user.isPlayer()) {
-          user.walkthroughManager.handle("fill_oxygen_generator")
-        } 
-        return
-      }
-    }
+    //     this.getPlacer() && this.getPlacer().progressTutorial("main", 6)
+    //     if (user && user.isPlayer()) {
+    //       user.walkthroughManager.handle("fill_oxygen_generator")
+    //     } 
+    //     return
+    //   }
+    // }
 
     // players refill gradually (see getSuitRefillSettings); anything else keeps the instant refill
     if (user.isPlayer() && typeof user.startSuitRefill === "function") {

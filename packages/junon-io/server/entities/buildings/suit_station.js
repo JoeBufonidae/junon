@@ -20,12 +20,28 @@ class SuitStation extends BaseBuilding {
       return
     }
 
+    // a suit held in hand is used before the worn suit: it goes in, or swaps with the stored suit
+    if (user.isPlayer()) {
+      const heldItem = user.getActiveItem()
+      if (heldItem && heldItem.isArmor()) {
+        const storedItem = this.get(0)
+        const seconds = user.getEquipDelaySettings().suitStationSeconds
+        const started = user.startEquipDelay(
+          seconds,
+          () => { this.swapHeldSuit(user) },
+          () => { return user.getActiveItem() === heldItem && this.get(0) === storedItem }
+        )
+        if (!started) this.swapHeldSuit(user)
+        return
+      }
+    }
+
     // putting a suit on or taking one off takes time (a fraction of it at a suit station, see getEquipDelaySettings)
     if (user.isPlayer() && !user.isSwappingAtSuitStation) {
       const wornArmor = user.getArmorItem()
       const storedArmor = this.get(0)
       if (wornArmor || storedArmor) {
-        const seconds = user.getArmorSwapSeconds(storedArmor, wornArmor, user.getEquipDelaySettings().suitStationMultiplier)
+        const seconds = user.getEquipDelaySettings().suitStationSeconds
         const started = user.startEquipDelay(
           seconds,
           () => {
@@ -57,6 +73,21 @@ class SuitStation extends BaseBuilding {
       }
       this.changeOwnershipToTeam(user.getTeam())
     }
+  }
+
+  // puts the held suit into the station; a suit already inside goes to the held slot
+  swapHeldSuit(user) {
+    const heldItem = user.getActiveItem()
+    if (!heldItem || !heldItem.isArmor()) return
+
+    const index = user.equipIndex
+    const item = user.inventory.retrieve(index)
+    if (!item) return
+
+    const stored = this.retrieve(0)
+    this.store(item)
+    if (stored) user.inventory.storeAt(index, stored)
+    this.changeOwnership(user)
   }
 
   changeOwnershipToTeam(team) {
