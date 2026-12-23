@@ -35,6 +35,8 @@ class OilRefinery extends BaseBuilding {
     const isThreeSecondInterval = this.game.timestamp % (Constants.physicsTimeStep * 3) === 0
     if (!isThreeSecondInterval) return
 
+    if (!this.sector.hasInfinitePower() && !this.isPowered) return
+
     let fuelNetwork = this.getFuelNetwork()
     if (fuelNetwork) {
       fuelNetwork.fillResource(this)

@@ -6868,7 +6868,7 @@
       },
       "description": "Turns copper bars and glass into circuit boards at high efficiency"
     },
-    "OilRefinery": {
+    "OilRefinery": { "categories": {"power_consumer": true},
       "width": 96,
       "height": 96,
       "isInteractable": true,
@@ -6883,7 +6883,7 @@
       "stats": {
         "health": 100,
         "count": 125,
-        "fuelProduction": 5
+        "fuelProduction": 5, "powerConsumption": 150
       },
       "description": "Extracts oil underground and generates chemfuel"
     },
@@ -6955,7 +6955,7 @@
         "fuelConsumption": 3,
         "fuelCapacity": 3,
         "powerProduction": 10,
-        "powerCapacity": 500,
+        "powerCapacity": 1000,
         "clientResource": "power"
       },
       "description": "Generates Power using chemfuel"

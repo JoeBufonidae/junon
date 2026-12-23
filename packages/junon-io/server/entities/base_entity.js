@@ -1772,6 +1772,15 @@ if (isFiveSecondInterval) {
     this.applyFireDamage()
     this.isFireTick = false
 
+    const isStructureFire = this.isBuilding() && !this.isBurnablePlatform()
+
+    // fuel with something inside climbs a level every second, then blows
+    if (isStructureFire && !this.isRemoved && this.getBlast()) {
+      if (this.isMaxEffectLevelReached("fire")) this.setHealth(0)
+      else this.addFire()
+      return
+    }
+
     // each burning thing has its own randomized timer, so fires don't all step in sync
     const now = this.game.timestamp
     if (typeof this.nextFireGrowAt === "undefined") {
@@ -1781,6 +1790,11 @@ if (isFiveSecondInterval) {
     this.nextFireGrowAt = now + this.rollFireGrowDelay()
 
     // floors, soil, lattice and traps are not normally flamable, but once one is burning it should keep growing
+    if (isStructureFire && Math.random() < this.getFireDropChance(this.getEffectLevel("fire"))) {
+      this.reduceFire()
+      if (!this.isOnFire()) delete this.nextFireGrowAt
+      return
+    }
     this.addFire(undefined, { forceFlamable: this.isBurnablePlatform() })
 
     if (this.canSpreadFire() && this.isBuilding()) {
@@ -1828,7 +1842,11 @@ if (isFiveSecondInterval) {
     const map = this.container && this.container.platformMap
     const tile = map && map.get(this.getRow(), this.getCol())
     const room = tile && tile.room
-    return !!(room && room.isOxygenated)
+    if (room && room.isOxygenated) return true
+
+    // no floor here: the room can still cover bare ground (like oil under a refinery)
+    const groundRoom = this.sector.getRoom(this.getRow(), this.getCol())
+    return !!(groundRoom && groundRoom.isOxygenated)
   }
 
   rollFireGrowDelay() {
@@ -1848,6 +1866,18 @@ if (isFiveSecondInterval) {
   spreadFire() {
     const hits = this.getSideTiles(this.container.structureMap)
     hits.forEach((hit) => {
+      if (hit.entity && hit.entity.isFlamable() && !hit.entity.isOnFire() && Math.random() < FireSettings.SPREAD_CHANCE) {
+        hit.entity.addFire()
+      }
+    })
+
+    // oil is terrain, in groundMap
+    this.getSideTiles(this.container.groundMap).forEach((hit) => {
+      if (hit.entity && hit.entity.getTypeName() === "Oil" && !hit.entity.isOnFire()) hit.entity.addFire()
+    })
+
+    // pipes live in distributionMap
+    this.getSideTiles(this.container.distributionMap).forEach((hit) => {
       if (hit.entity && hit.entity.isFlamable() && !hit.entity.isOnFire() && Math.random() < FireSettings.SPREAD_CHANCE) {
         hit.entity.addFire()
       }

@@ -45,6 +45,10 @@ class Flame extends CollidableProjectile {
       return tree.search(boundingBox)
     }).flat()
 
+    this.sector.groundMap.search(boundingBox).forEach((terrain) => {
+      if (terrain.getTypeName() === "Oil" && !terrain.isOnFire()) terrain.addFire()
+    })
+
     flamableTargets.forEach((entity) => {
       let weaponOrOwner;
       if(this.weapon.canDamage) weaponOrOwner = this.weapon

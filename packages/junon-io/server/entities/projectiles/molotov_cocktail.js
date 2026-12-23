@@ -73,7 +73,7 @@ class MolotovCocktail extends BaseProjectile {
           break;
         }
       }
-      if (!onStructureOrPlatform && terrain.getTypeName()=='Rock') {
+      if (!onStructureOrPlatform && ['Rock', 'Oil'].includes(terrain.getTypeName())) {
         let level = Math.floor(Math.random() * 4)
         terrain.addFire(terrain.getEffectLevel("fire") + level, { forceFlamable: true })
       }

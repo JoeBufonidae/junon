@@ -1861,6 +1861,115 @@ class BaseBuilding extends BaseEntity {
     }
   }
 
+  // ---- Tuning: burn tiers ----
+  getBurnTierSettings() {
+    return {
+      resistant:   { damagePerSecond: 1 },
+      normal:      { damagePerSecond: 2 },
+      combustible: { damagePerSecond: 3 },
+      flammable:   { damagePerSecond: 3 }
+    }
+  }
+
+  getBurnTier() {
+    const constants = this.getConstants()
+    if (constants.burnTier) return constants.burnTier // can be set per building in constants.json
+
+    const flammableTables = ["Buildings.FuelTank", "Buildings.FuelPipe", "Buildings.OilRefinery", "Buildings.DeepDrill", "Buildings.FlamethrowerTurret"]
+    if (flammableTables.indexOf(this.getConstantsTable()) !== -1) return "flammable"
+
+    const materials = constants.requirements || {}
+    if (this.hasCategory("crop") || materials.Wood || materials.Cloth) return "combustible"
+    if (this.hasCategory("wall") || this.hasCategory("door")) return "resistant"
+
+    return "normal"
+  }
+
+  // ---- Tuning: fuel explosions ----
+  // returns null if this building has nothing to explode with
+  getBlast() {
+    if (this.getBurnTier() !== "flammable") return null
+
+    const table = this.getConstantsTable()
+    const network = this.getFuelNetwork()
+    const inLine = network ? network.getTotalResourceStored() : 0
+
+    if (table === "Buildings.FuelPipe") {
+      return inLine > 0 ? { damage: 10, radius: Constants.tileSize * 1.5 } : null
+    }
+
+    let fuel = this.resourceStorages && this.resourceStorages.fuel ? this.getResourceStored("fuel") : 0
+    if (fuel <= 0 && (table === "Buildings.OilRefinery" || table === "Buildings.DeepDrill")) {
+      fuel = Math.min(inLine, 200)
+    }
+
+    return fuel > 0 ? { damage: fuel, radius: Constants.tileSize * 3 } : null
+  }
+
+  explode(blast) {
+    const x = this.getX()
+    const y = this.getY()
+    const r = blast.radius
+    const box = { minX: x - r, minY: y - r, maxX: x + r, maxY: y + r }
+    const container = this.getContainer()
+
+    // walls and doors shield what is behind them
+    const targets = [this.sector.mobTree, this.sector.playerTree, this.sector.buildingTree]
+      .map((tree) => tree.search(box))
+      .flat()
+      .filter((entity) => {
+        if (entity === this) return false
+        const distance = this.game.distance(x, y, entity.getX(), entity.getY())
+        const obstacles = container.getRaycastObstacles(x, y, entity.getX(), entity.getY(), distance, this)
+        return !obstacles.find((hit) => hit.entity !== entity && (hit.entity.hasCategory("wall") || hit.entity.hasCategory("door")))
+      })
+
+    // visual only, the damage is done below
+    this.isExploding = true
+    this.sector.createProjectile("Explosion", {
+      weapon: this,
+      source: { x: x, y: y },
+      destination: { x: x, y: y },
+      explosionRadius: r * 2
+    })
+
+    this.sector.groundMap.search(box).forEach((terrain) => {
+      if (terrain.getTypeName() === "Oil") terrain.addFire()
+    })
+
+    targets.forEach((entity) => {
+      if (entity.isRemoved) return
+
+      // throw fire everywhere, like a molotov
+      if (typeof entity.addFire === "function") {
+        const level = 1 + Math.floor(Math.random() * 3)
+        const isFuel = entity.isBuilding() && entity.getBurnTier() === "flammable"
+        if (isFuel) {
+          entity.addFire() // heats up first, so chain reactions can be seen
+        } else {
+          entity.addFire(level, { forceFlamable: true })
+        }
+      }
+
+      if (entity.setHealth) entity.setHealth(entity.health - blast.damage)
+    })
+  }
+
+  // ---- Tuning: chance to drop a fire level, for levels 1, 2, 3, 4 ----
+  getFireDropChance(level) {
+    const chances = {
+      resistant:   [0.6, 0.4, 0.25, 0.1],
+      normal:      [0.4, 0.25, 0.15, 0.05],
+      combustible: [0.2, 0.12, 0.06, 0.02],
+      flammable:   [0.05, 0.03, 0.01, 0]
+    }
+    return chances[this.getBurnTier()][level - 1] || 0
+  }
+
+  applyFireDamage() {
+    this.setHealth(this.health - this.getBurnTierSettings()[this.getBurnTier()].damagePerSecond)
+  }
+
   isFlamable() {
     // dirty floors burn more easily
     if (this.hasCategory("platform") && this.getDirtLevel() >= 3) return true
@@ -1869,6 +1978,9 @@ class BaseBuilding extends BaseEntity {
     if (typeof this.getConstants().isFlamable !== 'undefined') {
       return this.getConstants().isFlamable
     }
+
+    const tier = this.getBurnTier()
+    if (tier === "flammable" || tier === "combustible") return true
 
     if (this.game.isPvP()) {
       return this.isStructure() || this.hasCategory("crop")
@@ -2155,7 +2267,10 @@ Object.assign(BaseBuilding.prototype, Destroyable.prototype, {
     return this.health === 0 || this.isDismantled
   },
   onHealthZero() {
+    const blast = this.hasExploded ? null : this.getBlast()
+    if (blast) this.hasExploded = true
     this.remove()
+    if (blast) this.sector.safeExecute(() => this.explode(blast))
 
     let data = {
       entityId: this.getId(),

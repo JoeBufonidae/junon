@@ -240,6 +240,7 @@ class Fire extends BaseEffect {
     const entity = this.affectedEntity
     if (!entity || entity.isRemoved) return
     if (this.isTargetCorpse()) return
+    if (entity.constructor.isTerrain && entity.constructor.isTerrain()) return // rock and oil take no damage
     if (typeof entity.dontShowHealth === "function" && entity.dontShowHealth()) return
 
     if (DAMAGE_INDICATOR.SHOW_NUMBER) HealthBar.showDamageTaken(entity, -1)

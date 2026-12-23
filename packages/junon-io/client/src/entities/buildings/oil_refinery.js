@@ -34,6 +34,7 @@ class OilRefinery extends BaseBuilding {
     const fadeOutTween = new TWEEN.Tween(rotation)
         .to({ rotation: 360 * PIXI.DEG_TO_RAD }, 2000)
         .onUpdate(() => {
+          if (!this.isPowered) return
           this.rotatorSprite.rotation = rotation.rotation
         })
         .repeat(Infinity)

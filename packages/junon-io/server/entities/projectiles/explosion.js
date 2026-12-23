@@ -15,6 +15,8 @@ class Explosion extends HitscanProjectile {
   }
 
   damageExplosionTargets() {
+    if (this.weapon && this.weapon.isExploding) return
+
     let targets = this.findExplosionTargets(this)
     this.damageTargets(targets)
   }
