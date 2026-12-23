@@ -26,6 +26,17 @@ class GasPipe extends Conduit {
     return this.textures
   }
 
+  // bend into a touching suit station, which draws oxygen from this pipe
+  addExtraSides(tiles) {
+    const hits = this.getRowColSideHitsFor(this.container.structureMap, this.getRow(), this.getCol())
+    for (let direction in hits) {
+      const entity = hits[direction] && hits[direction].entity
+      if (entity && entity.getType() === Protocol.definition().BuildingType.SuitStation) {
+        tiles[direction] = true
+      }
+    }
+  }
+
   getTileMapName() {
     return "gasDistributionMap"
   }

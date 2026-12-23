@@ -5316,10 +5316,12 @@
         "gold": 500
       },
       "requirements": {
+        "CircuitBoard": 5,
         "IronBar": 30,
         "LiquidPipe": 5
       },
       "stats": {
+        "powerConsumption": 100,
         "health": 250,
         "count": 1,
         "liquidProduction": 10

@@ -28,8 +28,13 @@ class Conduit extends BaseDistribution {
       }
     }
 
+    this.addExtraSides(tiles)
     this.layoutTile(tiles)
     super.redrawSprite()
+  }
+
+  // connections that are drawn but are not part of the network neighbors
+  addExtraSides(tiles) {
   }
 
   hasConduitInDirection(directionHits) {

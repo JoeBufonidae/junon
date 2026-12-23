@@ -18,6 +18,7 @@ class WaterPump extends BaseBuilding {
   executeTurn() {
     const isOneSecondInterval = this.game.timestamp % (Constants.physicsTimeStep * 1) === 0
     if (!isOneSecondInterval) return
+    if (!this.hasMetPowerRequirement()) return
 
     let liquidNetwork = this.getLiquidNetwork()
     if (liquidNetwork) {

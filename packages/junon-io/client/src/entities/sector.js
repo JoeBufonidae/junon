@@ -931,7 +931,9 @@ class Sector {
   }
 
   startProgressCircle(completeTimestamp) {
-    this.game.player.sprite.addChild(this.progressCircleContainer)
+    // drawn above the darkness layer so it stays bright
+    this.effectsContainer.addChild(this.progressCircleContainer)
+    this.positionProgressCircle()
     this.progressCircleContainer.visible = true
 
     this.progressCircle.clear()
@@ -939,6 +941,14 @@ class Sector {
 
     this.progressCircleStartTimestamp = this.game.timestamp
     this.progressCircleCompleteTimestamp = completeTimestamp
+  }
+
+  positionProgressCircle() {
+    const sprite = this.game.player.sprite
+    if (!this.progressCircleContainer.parent || !sprite.parent) return
+
+    const position = this.effectsContainer.toLocal(sprite.position, sprite.parent)
+    this.progressCircleContainer.position.set(position.x, position.y - 96)
   }
 
   hideProgressCircle() {

@@ -240,6 +240,8 @@ class BaseEntity extends BaseTransientEntity {
       }
     }
 
+    const nearCircle = { x: this.getX() + xp / 2, y: this.getY() + yp / 2, radius: radius }
+
     const broadphaseRange = Constants.tileSize * 5
     const meleeBox = this.getNeighborBoundingBox(broadphaseRange)
     let attackables = options.attackables || this.getAttackables()
@@ -251,7 +253,8 @@ class BaseEntity extends BaseTransientEntity {
     return attackables.map((tree) => {
       let broadphaseTargets = tree.search(meleeBox)
       return broadphaseTargets.filter((target) => {
-        let isCircleOverlap = Helper.testOverlap(meleeCircle, target)
+        let isCircleOverlap = Helper.testOverlap(meleeCircle, target) ||
+                              (!target.isBuilding() && Helper.testOverlap(nearCircle, target))
 
         let isNotSelf = target !== this
         let canDamage = this.canDamage(target)

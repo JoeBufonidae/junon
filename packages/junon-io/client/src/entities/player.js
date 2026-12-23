@@ -1,4 +1,5 @@
 const BaseEntity = require("./base_entity")
+const ArmorEquipment = require("./equipments/armor/armor_equipment")
 const Buildings = require("./buildings/index")
 const Mobs = require("./mobs/index")
 const Equipments = require("./equipments/index")
@@ -814,12 +815,8 @@ class Player extends BaseEntity {
   }
 
   isArmorKlass(klass) {
-    let proto = klass && klass.prototype
-    while (proto) {
-      if (proto.constructor && proto.constructor.name === "ArmorEquipment") return true
-      proto = Object.getPrototypeOf(proto)
-    }
-    return false
+    // not by class name: the minified build renames classes
+    return !!klass && klass.prototype instanceof ArmorEquipment
   }
 
   // a plain picture of the suit's inventory icon: none of the worn-suit effects (hand tint, light, oxygen)
@@ -1305,6 +1302,7 @@ class Player extends BaseEntity {
       // adjust position
       this.visionLightSprite.position.x = this.getX()
       this.visionLightSprite.position.y = this.getY()
+      if (this.game.sector.progressCircleCompleteTimestamp) this.game.sector.positionProgressCircle()
 
       // apply occlusion (walls block light)
     }

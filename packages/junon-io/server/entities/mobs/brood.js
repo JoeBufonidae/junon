@@ -87,7 +87,7 @@ class Brood extends LandMob {
       baseRadiusTiles: 3,            // how far it smells blood level 0
       radiusTilesPerBloodLevel: 3,   // extra tiles of smell per blood level on the tile (1 to 4)
       eatDistanceTiles: 1,           // how close it must be to eat
-      healthPerLevel: 20,            // max health per brood level (other mobs get 10)
+      healthPerLevel: 10,            // max health per brood level (same as other mobs)
       damagePerLevel: 5              // extra damage per brood level
     }
   }
@@ -139,7 +139,9 @@ class Brood extends LandMob {
     this.nextEatAt = now + Math.round(Constants.physicsTimeStep * cooldownSeconds)
 
     tile.setEffectLevel("blood", tile.getEffectLevel("blood") - 1)
-    this.setLevel(this.getLevel() + 1) // also refills health
+    const healthBefore = this.health
+    this.setLevel(this.getLevel() + 1) // refills health, so put it back below
+    this.setHealth(Math.min(this.getMaxHealth(), healthBefore + settings.healthPerLevel))
   }
 
   findBloodTile(settings) {

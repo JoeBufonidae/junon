@@ -7,6 +7,23 @@ class SuitStation extends BaseBuilding {
 
   constructor(game, data, isEquipDisplay) {
     super(game, data, isEquipDisplay)
+    if (!isEquipDisplay) this.redrawTouchingPipes()
+  }
+
+  remove() {
+    const pipes = this.getTouchingPipes()
+    super.remove()
+    pipes.forEach((pipe) => { pipe.redrawSprite() })
+  }
+
+  getTouchingPipes() {
+    if (!this.container || !this.container.gasDistributionMap) return []
+    const hits = this.container.gasDistributionMap.hitTestTile(this.getPaddedBox())
+    return hits.map((hit) => { return hit.entity }).filter((entity) => { return !!entity })
+  }
+
+  redrawTouchingPipes() {
+    this.getTouchingPipes().forEach((pipe) => { pipe.redrawSprite() })
   }
 
   onContentChanged() {
@@ -27,13 +44,20 @@ class SuitStation extends BaseBuilding {
     }
 
     this.redrawOxygenBar()
+    this.refreshOpenPanel()
+  }
+
+  // update the info panel if it is open on this station
+  refreshOpenPanel() {
+    const menu = this.game.entityMenu
+    if (menu && menu.selectedEntity === this && menu.isOpen()) this.showStats(menu.el)
   }
 
   redrawOxygenBar() {
     if (!this.fillBarContainer) return
 
     const percent = String(this.content || "").split(":")[2]
-    this.fillBarContainer.visible = percent !== undefined
+    this.fillBarContainer.visible = !!percent
     this.fillBar.height = (Number(percent) || 0) / 100 * this.getFillBarMaxWidth()
   }
 
@@ -101,6 +125,38 @@ class SuitStation extends BaseBuilding {
     return sprite
   }
 
+
+  getEntityMenuStats() {
+    return super.getEntityMenuStats() + this.getStoredSuitStats()
+  }
+
+  getSuitStatRow(label, value) {
+    return "<div class='entity_stats_entry'>" +
+             "<div class='stats_type'>" + label + ":</div>" +
+             "<div class='stats_value'>" + value + "</div>" +
+           "</div>"
+  }
+
+  getStoredSuitStats() {
+    const armor = this.armor
+    if (!armor) return this.getSuitStatRow("Stored", "None")
+
+    const constants = armor.getConstants()
+    const stats = constants.stats || {}
+    const rows = [["Stored", armor.getTypeName()]]
+
+    const percent = String(this.content || "").split(":")[2]
+    const [, , , usage, maxUsage] = String(this.content || "").split(":")
+    if (maxUsage) rows.push(["Usage", usage + "/" + maxUsage])
+
+    if (percent && stats.oxygen) {
+      const oxygen = Math.round(stats.oxygen * Number(percent) / 100)
+      rows.push(["Oxygen", oxygen + "/" + stats.oxygen])
+    }
+    if (stats.defense) rows.push(["Defense", stats.defense])
+
+    return rows.map(([label, value]) => { return this.getSuitStatRow(label, value) }).join("")
+  }
 
   getConstantsTable() {
     return "Buildings.SuitStation"

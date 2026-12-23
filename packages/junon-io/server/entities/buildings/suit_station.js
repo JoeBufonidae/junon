@@ -253,16 +253,17 @@ class SuitStation extends BaseBuilding {
     let item = this.get(0)
     if (!item) return ""
 
-    let suitColor = item.instance && item.instance.content 
+    const equipment = item.instance
+    const color = (equipment && equipment.content) || ""
+    let percent = ""
     if (this.isOxygenItem(item)) {
-      const max = item.instance.getMaxOxygen()
-      const percent = Math.round(100 * (max - item.instance.getUnfilledOxygen()) / max)
-      return [item.type.toString(), suitColor || "", percent].join(":")
-    } else if (suitColor) {
-      return [item.type.toString(),suitColor].join(":")
-    } else {
-      return item.type.toString()
+      const max = equipment.getMaxOxygen()
+      percent = Math.round(100 * (max - equipment.getUnfilledOxygen()) / max)
     }
+    const usage = equipment ? Math.round(equipment.usage) : ""
+    const maxUsage = equipment ? equipment.getUsageCapacity() : ""
+
+    return [item.type.toString(), color, percent, usage, maxUsage].join(":")
   }
 
   canStore(index, item) {

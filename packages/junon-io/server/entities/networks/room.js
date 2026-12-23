@@ -342,9 +342,10 @@ class Room extends Network {
 
   addTile(hit) {
     let key = this.getTileKey(hit)
+    const isNew = !this.tiles[key]
     this.tiles[key] = hit
     this.size += 1
-    this.onTileAdded(hit)
+    if (isNew) this.onTileAdded(hit)
 
     if (hit.entity.isGroundTile()) {
       this.hasAsteroidGround = true
@@ -454,6 +455,7 @@ class Room extends Network {
 
     this.unassignNetworkFromEntity(hit, this)
 
+    if (!this.tiles[key]) return
     delete this.tiles[key]
     this.size += 1
 
@@ -648,9 +650,12 @@ class Room extends Network {
 
   addEdgeTile(hit, neighbors) {
     let key = this.getTileKey(hit)
+    const isNew = !this.edgeTiles[key]
     this.edgeTiles[key] = hit
-    this.onTileAdded(hit)
-    this.edgeTileCount += 1
+    if (isNew) {
+      this.onTileAdded(hit)
+      this.edgeTileCount += 1
+    }
 
     if (hit.entity.hasCategory("astreoid")) {
       this.isBesideAsteroid = true
@@ -663,6 +668,7 @@ class Room extends Network {
 
   transferEdgeToNonEdge(hit) {
     let key = this.getTileKey(hit)
+    if (this.edgeTiles[key]) this.edgeTileCount -= 1
     delete this.edgeTiles[key]
     this.tiles[key] = hit
   }
@@ -705,6 +711,7 @@ class Room extends Network {
     let key = this.getTileKey(hit)
 
     this.unassignNetworkFromEntity(hit, this)
+    if (!this.edgeTiles[key]) return
     delete this.edgeTiles[key]
     this.onTileRemoved(hit)
 
