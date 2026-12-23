@@ -39,12 +39,26 @@ class AirAlarm extends BaseBuilding {
   }
 
 
+  blink() {
+    // stop once the alarm has been removed from the map
+    if (!this.sprite || !this.sprite.parent) return clearInterval(this.blinkTimer)
+    this.lcdSprite.alpha = this.lcdSprite.alpha === 1 ? 0.2 : 1
+  }
+
+  getAlertTint() {
+    return 0x2b7fff // blue
+  }
+
   onOpenChanged() {
     super.onOpenChanged()
     
+    clearInterval(this.blinkTimer)
+    this.lcdSprite.alpha = 1
+
     if (this.isOpen) {
+      this.blinkTimer = setInterval(() => this.blink(), 500)
       this.assignLighting()
-      this.lcdSprite.tint = 0xeb2215 // red
+      this.lcdSprite.tint = this.getAlertTint()
     } else {
       this.unassignLighting()
       this.lcdSprite.tint = 0x07b24c // green

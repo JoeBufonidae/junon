@@ -6170,11 +6170,29 @@
       },
       "description": "Stores small amount of oxygen. Connect via gas pipes"
     },
+    "FireAlarm": {
+      "width": 32, "height": 32,
+      "isLightSource": true, "lightColor": "#ff0000", "lightRadius": 30,
+      "categories": {"power_consumer": true},
+      "cost": {"gold": 100},
+      "requirements": {"CopperBar": 5, "Wire": 2},
+      "stats": {"health": 100, "count": 125, "powerConsumption": 10},
+      "description": "Detects fire in its room and turns on sprinklers"
+    },
+    "Sprinkler": {
+      "width": 32, "height": 32,
+      "isPassable": true, "useOriginalSize": true,
+      "categories": {"liquid_consumer": true, "liquid_storage": true},
+      "cost": {"gold": 100},
+      "requirements": {"IronBar": 5, "LiquidPipe": 2},
+      "stats": {"health": 75, "count": 100, "liquidConsumption": 5, "liquidCapacity": 25, "clientResource": "liquid"},
+      "description": "Puts out fire when a fire alarm goes off. Needs water"
+    },
     "AirAlarm": {
       "width": 32,
       "height": 32,
       "isLightSource": true,
-      "lightColor": "#ff0000",
+      "lightColor": "#2b7fff",
       "lightRadius": 30,
       "categories": {"air_detector": true},
       "cost": {

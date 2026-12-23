@@ -64,6 +64,8 @@ Buildings.Structures.KeypadDoor = require("./keypad_door")
 Buildings.Structures.MiasmaGate = require("./miasma_gate.js")
 
 Buildings.Atmospherics.AirAlarm = require("./air_alarm")
+Buildings.Atmospherics.FireAlarm = require("./fire_alarm")
+Buildings.Atmospherics.Sprinkler = require("./sprinkler")
 Buildings.Atmospherics.Ventilator = require("./ventilator")
 Buildings.Atmospherics.OxygenGenerator = require("./oxygen_generator")
 Buildings.Atmospherics.OxygenTank = require("./oxygen_tank")

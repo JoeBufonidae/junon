@@ -57,7 +57,7 @@ class Flame extends CollidableProjectile {
       if (entity.isFlamable() && canBeDamaged) {
         entity.damage(this.getDamage(entity), this, this)
         // outside an oxygenated room it burns (damage) but gets no lingering fire effect
-        if (typeof entity.isInOxygenatedRoom !== "function" || entity.isInOxygenatedRoom()) entity.addFire()
+        if (typeof entity.isInOxygenatedRoom !== "function" || (entity.sector && entity.sector.settings.isOxygenEnabled === false) || entity.isInOxygenatedRoom()) entity.addFire()
       }
     })
 
