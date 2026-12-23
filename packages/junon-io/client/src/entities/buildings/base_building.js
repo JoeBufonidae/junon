@@ -272,6 +272,8 @@ class BaseBuilding extends BaseEntity {
     // remember the hovered building at any distance; act() checks the range at click time
     this.game.player.setActTarget(this)
 
+    this.startHoverHighlight()
+
     let distance = Helper.distance(this.game.player.getX(), this.game.player.getY(), this.getX(), this.getY())
     if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
       return
@@ -284,11 +286,36 @@ class BaseBuilding extends BaseEntity {
     if (this.shouldShowEntityMenu()) {
       this.game.showEntityMenu(this, { dontCloseMenus: true })
     }
+  }
 
-    if (this.isInteractable() && !this.game.player.isControllingGhost()) {
-      this.game.highlight(this)
-      this.game.player.setMouseTarget(this)
+  // highlight only within deconstruct range, rechecked while hovered so walking updates it
+  startHoverHighlight() {
+    clearInterval(this.hoverTimer)
+    let isLit = false
+
+    const update = () => {
+      const player = this.game.player
+      if (player.getActTarget() !== this || (this.sprite && !this.sprite.parent)) {
+        clearInterval(this.hoverTimer)
+        return
+      }
+
+      const shouldLight = this.isInteractable() && !player.isControllingGhost() &&
+                          Helper.isTargetWithinRange(player, this)
+      if (shouldLight === isLit) return
+
+      isLit = shouldLight
+      if (isLit) {
+        this.game.highlight(this)
+        player.setMouseTarget(this)
+      } else {
+        this.game.unhighlight(this)
+        player.setMouseTarget(null)
+      }
     }
+
+    this.hoverTimer = setInterval(update, 100)
+    update()
   }
 
   shouldShowInteractTooltip() {
@@ -307,6 +334,8 @@ class BaseBuilding extends BaseEntity {
     if (this.isEquipDisplay) return
 
     this.isMouseOver = false
+    clearInterval(this.hoverTimer)
+    this.game.unhighlight(this)
     this.game.player.setMouseTarget(null)
 
     if (this.hasRangeDisplay()) {
