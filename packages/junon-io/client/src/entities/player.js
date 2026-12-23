@@ -1757,7 +1757,8 @@ class Player extends BaseEntity {
     if (this.hasEffect("spin")) return
     this.lastActionTime = (new Date()).getTime()
 
-    let data = this.actTarget ? { targetEntityId: this.actTarget.id }  : {}
+    let inRange = this.actTarget && Helper.isTargetWithinRange(this, this.actTarget)
+    let data = inRange ? { targetEntityId: this.actTarget.id } : {}
     if (this.hasThrowDestination()) {
       let mousePos = this.game.inputController.getGlobalMousePos()
       data['targetX'] = mousePos.x

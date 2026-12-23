@@ -269,6 +269,9 @@ class BaseBuilding extends BaseEntity {
 
     if (this.isEquipDisplay) return
 
+    // remember the hovered building at any distance; act() checks the range at click time
+    this.game.player.setActTarget(this)
+
     let distance = Helper.distance(this.game.player.getX(), this.game.player.getY(), this.getX(), this.getY())
     if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
       return
@@ -277,8 +280,6 @@ class BaseBuilding extends BaseEntity {
     if (this.hasRangeDisplay()) {
       this.drawRange()
     }
-
-    this.game.player.setActTarget(this)
 
     if (this.shouldShowEntityMenu()) {
       this.game.showEntityMenu(this, { dontCloseMenus: true })
