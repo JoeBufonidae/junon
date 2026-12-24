@@ -1885,6 +1885,66 @@ class BaseBuilding extends BaseEntity {
     return "normal"
   }
 
+  // ---- Tuning: oxygen bursts ----
+  // only a burning oxygen structure with something inside bursts
+  getOxygenBlast() {
+    const settings = {
+      "Buildings.OxygenTank":      { damageRate: 1,   tiles: 3.5 },
+      "Buildings.SmallOxygenTank": { damageRate: 1,   tiles: 3.5 },
+      "Buildings.OxygenGenerator": { damageRate: 0.5, tiles: 2.5 }
+    }[this.getConstantsTable()]
+    if (!settings || !this.isOnFire()) return null
+
+    const oxygen = this.resourceStorages && this.resourceStorages.oxygen ? this.getResourceStored("oxygen") : 0
+    if (oxygen <= 0) return null
+
+    return { isOxygen: true, damage: Math.ceil(oxygen * settings.damageRate), radius: Constants.tileSize * settings.tiles }
+  }
+
+  // damages nearby players and mobs and flares up existing fires, but starts none of its own
+  burstOxygen(blast) {
+    const x = this.getX()
+    const y = this.getY()
+    const r = blast.radius
+    const box = { minX: x - r, minY: y - r, maxX: x + r, maxY: y + r }
+    const container = this.getContainer()
+
+    const isExposed = (entity) => {
+      const distance = this.game.distance(x, y, entity.getX(), entity.getY())
+      const obstacles = container.getRaycastObstacles(x, y, entity.getX(), entity.getY(), distance, this)
+      return !obstacles.find((hit) => hit.entity !== entity && (hit.entity.hasCategory("wall") || hit.entity.hasCategory("door")))
+    }
+
+    const fires = Object.values(this.sector.flames).filter((flame) => {
+      return flame !== this && this.game.distance(x, y, flame.getX(), flame.getY()) <= r && isExposed(flame)
+    })
+
+    const targets = [this.sector.mobTree, this.sector.playerTree]
+      .map((tree) => tree.search(box))
+      .flat()
+      .filter((entity) => entity !== this && isExposed(entity))
+
+    // visual only, the damage is done below
+    this.isExploding = true
+    this.sector.createProjectile("Explosion", {
+      weapon: this,
+      source: { x: x, y: y },
+      destination: { x: x, y: y },
+      explosionRadius: r * 2
+    })
+
+    fires.forEach((flame) => {
+      if (flame.isRemoved || !flame.isOnFire()) return
+      flame.addFire()
+      flame.addFire()
+      if (typeof flame.spreadFire === "function" && flame.canSpreadFire()) flame.spreadFire()
+    })
+
+    targets.forEach((entity) => {
+      if (!entity.isRemoved && entity.setHealth) entity.setHealth(entity.health - blast.damage)
+    })
+  }
+
   // ---- Tuning: fuel explosions ----
   // returns null if this building has nothing to explode with
   getBlast() {
@@ -1907,6 +1967,8 @@ class BaseBuilding extends BaseEntity {
   }
 
   explode(blast) {
+    if (blast.isOxygen) return this.burstOxygen(blast)
+
     const x = this.getX()
     const y = this.getY()
     const r = blast.radius
@@ -2267,7 +2329,7 @@ Object.assign(BaseBuilding.prototype, Destroyable.prototype, {
     return this.health === 0 || this.isDismantled
   },
   onHealthZero() {
-    const blast = this.hasExploded ? null : this.getBlast()
+    const blast = this.hasExploded ? null : (this.getBlast() || this.getOxygenBlast())
     if (blast) this.hasExploded = true
     this.remove()
     if (blast) this.sector.safeExecute(() => this.explode(blast))

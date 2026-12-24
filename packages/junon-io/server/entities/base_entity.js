@@ -1774,6 +1774,15 @@ if (isFiveSecondInterval) {
 
     const isStructureFire = this.isBuilding() && !this.isBurnablePlatform()
 
+    // oxygen structures burst after 5 seconds of unbroken burning
+    if (isStructureFire && !this.isRemoved && typeof this.getOxygenBlast === "function" && this.getOxygenBlast()) {
+      // a gap since the last burning second means the fire was put out, so start over
+      if (this.game.timestamp - this.lastOxygenBurnAt !== Constants.physicsTimeStep) this.oxygenBurnSeconds = 0
+      this.lastOxygenBurnAt = this.game.timestamp
+      this.oxygenBurnSeconds += 1
+      if (this.oxygenBurnSeconds >= 5) return this.setHealth(0)
+    }
+
     // fuel with something inside climbs a level every second, then blows
     if (isStructureFire && !this.isRemoved && this.getBlast()) {
       if (this.isMaxEffectLevelReached("fire")) this.setHealth(0)
