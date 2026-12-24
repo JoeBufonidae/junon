@@ -245,6 +245,12 @@ class BaseSeed extends BaseDistribution {
   executeTurn() {
     if (this.isHarvestable) return
 
+    // without oxygen the crop withers, losing growth, but never dies
+    const isFiveSecondInterval = this.game.timestamp % (Constants.physicsTimeStep * 5) === 0
+    if (isFiveSecondInterval && this.health > 1 && !this.hasEffect("miasma") && !this.canGrow()) {
+      this.setHealth(this.health - 1)
+    }
+
     const isTenSecondInterval = this.game.timestamp % (Constants.physicsTimeStep * 10) === 0
     if (!isTenSecondInterval) return
 
@@ -270,7 +276,7 @@ class BaseSeed extends BaseDistribution {
     }
 
     let growthPercentageWhereWaterReset = 35
-    if (this.health !== prevHealth && this.health % growthPercentageWhereWaterReset === 0) {
+    if (this.health > prevHealth && this.health % growthPercentageWhereWaterReset === 0) {
       this.setIsWatered(false)
     }
   }
