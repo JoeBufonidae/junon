@@ -4601,6 +4601,25 @@ class Player extends BaseEntity {
     return settings.blockedItemKinds.some((kind) => { return kinds[kind] && kinds[kind]() })
   }
 
+  // miasma takes 1 health and 1 max health per second
+  consumeMiasma() {
+    if (this.isImmuneTo("miasma")) return
+    if (this.game.timestamp % Constants.physicsTimeStep !== 0) return
+    if (!this.hasEffect("miasma")) return
+
+    const damage = this.getMiasmaDamage()
+    const age = this.game.timestamp - this.getEffectCreatedAt("miasma")
+    const duration = this.getEffectDuration("miasma") * Constants.physicsTimeStep
+
+    if (!this.isGod() && !this.isBot()) {
+      this.maxHealthPenalty = Math.min(this.getBaseMaxHealth(), (this.maxHealthPenalty || 0) + damage)
+      this.onStateChanged("maxHealthPenalty")
+    }
+    this.reduceHealth(damage)
+
+    if (age >= duration) this.removeEffect("miasma")
+  }
+
   // ---- Tuning: oxygen / hunger damage ----
   getNeedsDamageSettings() {
     return {
@@ -4638,6 +4657,7 @@ class Player extends BaseEntity {
   // Lost max health slowly comes back while no oxygen or hunger damage is being taken
   recoverMaxHealth() {
     if (!this.maxHealthPenalty) return
+    if (this.hasEffect("miasma")) return
 
     const settings = this.getNeedsDamageSettings()
     const interval = Constants.physicsTimeStep * settings.maxHealthRecoverySeconds
