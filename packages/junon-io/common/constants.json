@@ -6170,6 +6170,15 @@
       },
       "description": "Stores small amount of oxygen. Connect via gas pipes"
     },
+    "ExtinguisherHolder": {
+      "width": 32, "height": 32,
+      "isInteractable": true, "showInteractTooltip": true,
+      "storageCount": 1,
+      "cost": {"gold": 100},
+      "requirements": {"IronBar": 10},
+      "stats": {"health": 100, "count": 100},
+      "description": "Holds a fire extinguisher"
+    },
     "FireAlarm": {
       "width": 32, "height": 32,
       "isLightSource": true, "lightColor": "#ff0000", "lightRadius": 30,
