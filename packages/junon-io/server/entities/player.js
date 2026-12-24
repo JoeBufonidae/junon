@@ -5264,7 +5264,8 @@ class Player extends BaseEntity {
 
     // reach for using structures is Helper.ENTITY_ACTION_RANGE; distanceBetween also copes with ships and other moving containers
     if (!this.isCameraMode() && this.game.distanceBetween(this.getCameraFocusTarget(), entity) >= Helper.ENTITY_ACTION_RANGE) {
-      this.showError("Too far", { isWarning: true })
+      // clicking a mob is also how you attack it, so stay quiet for mobs
+      if (!entity.isMob()) this.showError("Too far", { isWarning: true })
       return
     }
 

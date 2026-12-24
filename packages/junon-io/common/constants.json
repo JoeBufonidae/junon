@@ -1640,12 +1640,11 @@
       "width": 192,
       "height": 192,
       "drop": "SulfurOre",
-      "isNonHostile": true,
       "cost": {
         "gold": 3000
       },
       "immunity": ["poison", "fear", "miasma"],
-      "attackGroups": ["players", "buildings", "mobs"],
+      "attackGroups": ["players", "mobs"],
       "dizzySprite": {
         "position": {
           "x": 0,
@@ -1657,6 +1656,7 @@
         "tint": "#000000"
       },
       "stats": {
+        "speed": 2,
         "reload": 4000,
         "health": 300,
         "damage": 30,

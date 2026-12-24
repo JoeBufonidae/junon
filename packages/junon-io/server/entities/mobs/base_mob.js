@@ -850,8 +850,8 @@ this.setNameColor(data.nameColor)
   }
 
   shouldBroadcastMapPosition() {
+    if (this.isRaidMember()) return false
     if (this.mapDisplay) return true
-    if (this.isRaidMember()) return true
     if (this.getTypeName() === "Spider" && this.isHostile()) return true
     if (this.getTypeName() === "Messenger") return true
     if (this.hasCategory("worker")) return true
