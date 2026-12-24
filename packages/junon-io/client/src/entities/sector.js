@@ -161,6 +161,10 @@ class Sector {
 
   setEntityCustomStats(id, stats) {
     this.entityCustomStats[id] = stats
+    if (this.game.player && this.game.player.id == id && this.isFovMode()) {
+      this.lightManager.applyFov()
+      this.applyFovMaskToLight()
+    }
 
     if (id === this.game.playerId) {
       this.game.updateHealthBar(this.game.player.health, this.game.player.getMaxHealth(), this.game.player.maxHealthPenalty)

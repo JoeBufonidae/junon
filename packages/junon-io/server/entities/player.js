@@ -2662,6 +2662,7 @@ class Player extends BaseEntity {
   }
 
   assignFov() {
+    this.lastFovAngle = this.getRadAngle()
     this.fovTileHits = this.hasFovImmunity() ? {} : this.sector.fovManager.calculateFov(this)
     this.determineVisiblePlayers()
     this.determineVisibleCorpses()
@@ -5225,6 +5226,7 @@ class Player extends BaseEntity {
 
   onAngleChanged() {
     super.onAngleChanged()
+    this.refreshFovForTurn()
 
     if (this.getHandEquip()) {
       this.getHandEquip().onOwnerAngleChanged(this)
@@ -6751,6 +6753,21 @@ class Player extends BaseEntity {
     let vy = Math.sin(radAngle) * this.getSpeed()
 
     return [vx, vy]
+  }
+
+  getFovAngle() {
+    const custom = this.sector && this.sector.entityCustomStats && this.sector.entityCustomStats[this.id]
+    return (custom && custom.fovAngle) || Constants.fovViewAngle
+  }
+
+  refreshFovForTurn() {
+    if (!this.sector || !this.sector.isFovMode() || this.isControllingGhost() || !this.fovTileHits) return
+
+    const angle = this.getRadAngle()
+    const turned = Math.abs(Math.atan2(Math.sin(angle - this.lastFovAngle), Math.cos(angle - this.lastFovAngle)))
+    if (turned < 5 * Math.PI / 180) return
+
+    this.assignFov()
   }
 
   getMaxViewDistance() {

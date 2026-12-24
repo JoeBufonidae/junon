@@ -1374,6 +1374,7 @@ message CustomStat {
   uint32 range = 4;
   uint32 capacity = 5;
   uint32 usage = 6;
+  uint32 fovAngle = 7;
 }
 
 message CameraFeedUpdated {

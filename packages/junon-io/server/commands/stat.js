@@ -135,6 +135,7 @@ class Stat extends BaseCommand {
       if (entity.isPlayer()) {
         entity.setHealth(entity.health) // keep current health within the new usable max (base max minus penalty) so clients do not clamp it and show a fake damage effect
         entity.setViewDistance(stat.fovRange)
+        if (this.sector.isFovMode() && !entity.isControllingGhost()) entity.assignFov()
         entity.emitSocket("SetZoom", {
           level: entity.zoomLevel || 1,
           minZoom: stat.minZoom,
@@ -194,6 +195,8 @@ class Stat extends BaseCommand {
       return "[0.1-10]"
     } else if (key === 'fovRange') {
       return "[1-8192]"
+    } else if (key === 'fovAngle') {
+      return "[1-360]"
     } else if (key === 'maxHealthRegen') {
       return "[0-9999] (0 turns regen off)"
     } else if (key === 'fovImmunity') {
@@ -225,6 +228,8 @@ class Stat extends BaseCommand {
         return parseFloat(value) >= 0.1 && parseFloat(value) <= 10
       case 'fovRange':
         return Number.isInteger(value) && value >= 1 && value <= 8192
+      case 'fovAngle':
+        return Number.isInteger(value) && value >= 1 && value <= 360
       case 'maxHealthRegen':
         return Number.isInteger(value) && value >= 0 && value <= 9999
       default: return;
@@ -283,6 +288,7 @@ class Stat extends BaseCommand {
         minZoom: custom.minZoom != null ? custom.minZoom : (entity.minZoom || 0.5),
         maxZoom: custom.maxZoom != null ? custom.maxZoom : (entity.maxZoom || 3),
         fovRange: custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance(),
+        fovAngle: custom.fovAngle != null ? custom.fovAngle : entity.getFovAngle(),
         fovImmunity: custom.fovImmunity === true,
         maxHealthRegen: custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
       }
@@ -394,6 +400,7 @@ class Stat extends BaseCommand {
         stats['minZoom'] = custom.minZoom != null ? custom.minZoom : (entity.minZoom || 0.5)
         stats['maxZoom'] = custom.maxZoom != null ? custom.maxZoom : (entity.maxZoom || 3)
         stats['fovRange'] = custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance()
+        stats['fovAngle'] = entity.getFovAngle()
         stats['fovImmunity'] = custom.fovImmunity === true
         stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
         stats['maxHealthRegen'] = custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
@@ -434,6 +441,7 @@ class Stat extends BaseCommand {
         stats['minZoom'] = entity.minZoom || 0.5
         stats['maxZoom'] = entity.maxZoom || 3
         stats['fovRange'] = entity.getMaxViewDistance()
+        stats['fovAngle'] = entity.getFovAngle()
         stats['fovImmunity'] = false
         stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
         stats['maxHealthRegen'] = entity.getDefaultMaxHealthRegen()

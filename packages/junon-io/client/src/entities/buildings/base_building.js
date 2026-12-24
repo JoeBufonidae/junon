@@ -1608,6 +1608,7 @@ class BaseBuilding extends BaseEntity {
       this.assignShadow()
     } else if (this.isLightBlocker()) {
       this.container.lightManager.invalidateLightSources(this.getRow(), this.getCol())
+      if (this.game.sector.isFovMode()) this.game.sector.reapplyFov()
     } else if (this.isLightSource() && this.isLightOn()) {
       this.container.lightManager.queueLightSource({ action: 'register', entity: this })
     }
@@ -1630,6 +1631,7 @@ class BaseBuilding extends BaseEntity {
       this.unassignShadow()
     } else if (this.isLightBlocker()) {
       this.container.lightManager.invalidateLightSources(this.getRow(), this.getCol())
+      if (this.game.sector.isFovMode()) this.game.sector.reapplyFov()
     } else if (this.isLightSource()) {
       this.container.lightManager.queueLightSource({ action: 'unregister', entity: this })
     }

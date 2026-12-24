@@ -21,12 +21,19 @@ class Fov {
     const maxTiles = entity.getMaxViewDistance() / Constants.tileSize
     const angleStep = maxTiles > 0 ? Math.min(2, (RAY_GAP_TILES / maxTiles) * 180 / Math.PI) : 2
 
+    // only rays inside the view cone reach full distance; the rest stop close to the body
+    const viewAngle = typeof entity.getFovAngle === "function" ? entity.getFovAngle() : 360
+    const lookAngle = viewAngle < 360 ? entity.getRadAngle() * 180 / Math.PI : 0
+    const nearDistance = Constants.tileSize * 1.5
+
     // go through each angle surrounding player
     for(let i = 0; i < 360; i += angleStep) {
       let dx = Math.cos(i * Math.PI/180) * Constants.tileSize;
       let dy = Math.sin(i * Math.PI/180) * Constants.tileSize;
 
-      let maxViewDistance = entity.getMaxViewDistance()
+      const offset = Math.abs((((i - lookAngle) % 360) + 540) % 360 - 180)
+      const isInView = viewAngle >= 360 || offset <= viewAngle / 2
+      let maxViewDistance = isInView ? entity.getMaxViewDistance() : Math.min(nearDistance, entity.getMaxViewDistance())
       let distanceStep = Helper.distance(0, 0, dx, dy)
 
       let x = entity.getX()

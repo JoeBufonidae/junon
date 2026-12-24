@@ -884,7 +884,31 @@ class Player extends BaseEntity {
     }
   }
 
+  getFovAngle() {
+    const stats = this.game.sector && this.game.sector.entityCustomStats
+    const custom = stats && stats[this.id]
+    return (custom && custom.fovAngle) || Constants.fovViewAngle
+  }
+
   setAngle(angle) {
+    this.applyAngle(angle)
+    this.refreshFovForTurn()
+  }
+
+  refreshFovForTurn() {
+    const sector = this.game.sector
+    if (!sector || !sector.lightManager || this.game.player !== this || !sector.isFovMode()) return
+
+    const radians = this.getRadAngle()
+    const last = this.lastFovAngle
+    if (last !== undefined && Math.abs(Math.atan2(Math.sin(radians - last), Math.cos(radians - last))) < 5 * Math.PI / 180) return
+
+    this.lastFovAngle = radians
+    sector.lightManager.applyFov()
+    sector.applyFovMaskToLight()
+  }
+
+  applyAngle(angle) {
     if (this.isAngleLocked) return
     this.angle = angle
     this.characterSprite.rotation = this.getRadAngle()
