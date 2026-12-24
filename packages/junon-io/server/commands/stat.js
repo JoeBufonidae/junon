@@ -199,6 +199,8 @@ class Stat extends BaseCommand {
       return "[1-360]"
     } else if (key === 'maxHealthRegen') {
       return "[0-9999] (0 turns regen off)"
+    } else if (key === 'respawnTime') {
+      return "[0-3600] seconds"
     } else if (key === 'fovImmunity') {
       return "[true/false or 1/0]"
     }
@@ -230,6 +232,8 @@ class Stat extends BaseCommand {
         return Number.isInteger(value) && value >= 1 && value <= 8192
       case 'fovAngle':
         return Number.isInteger(value) && value >= 1 && value <= 360
+      case 'respawnTime':
+        return Number.isInteger(value) && value >= 0 && value <= 3600
       case 'maxHealthRegen':
         return Number.isInteger(value) && value >= 0 && value <= 9999
       default: return;
@@ -290,6 +294,7 @@ class Stat extends BaseCommand {
         fovRange: custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance(),
         fovAngle: custom.fovAngle != null ? custom.fovAngle : entity.getFovAngle(),
         fovImmunity: custom.fovImmunity === true,
+        respawnTime: entity.getRespawnCooldown() / 1000,
         maxHealthRegen: custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
       }
     }
@@ -402,6 +407,7 @@ class Stat extends BaseCommand {
         stats['fovRange'] = custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance()
         stats['fovAngle'] = entity.getFovAngle()
         stats['fovImmunity'] = custom.fovImmunity === true
+        stats['respawnTime'] = entity.getRespawnCooldown() / 1000
         stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
         stats['maxHealthRegen'] = custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
       } else if (entity.isMob()) {
@@ -443,6 +449,7 @@ class Stat extends BaseCommand {
         stats['fovRange'] = entity.getMaxViewDistance()
         stats['fovAngle'] = entity.getFovAngle()
         stats['fovImmunity'] = false
+        stats['respawnTime'] = entity.getRespawnCooldown() / 1000
         stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
         stats['maxHealthRegen'] = entity.getDefaultMaxHealthRegen()
       } else if (entity.isWeapon()) {

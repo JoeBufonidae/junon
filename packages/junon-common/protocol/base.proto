@@ -1291,6 +1291,7 @@ message JoinGame {
   FullMap fullMap = 30;
   uint32 isLightingCustom = 31;
   uint32 maxHealthPenalty = 32;
+  uint32 respawnRemaining = 33;
 }
 
 message Objective {

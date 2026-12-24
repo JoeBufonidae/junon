@@ -69,6 +69,7 @@ message CustomStat {
   uint32 reload = 5;
   uint32 usage = 6;
   uint32 capacity = 7;
+  uint32 respawnTime = 8;
 }
 
 message Sellable {
@@ -339,6 +340,7 @@ message Player {
   uint32 roleType = 24;
   uint32 score = 25;
   uint32 maxHealthPenalty = 26;
+  uint32 respawnRemaining = 27;
 }
 
 message PlayerData {

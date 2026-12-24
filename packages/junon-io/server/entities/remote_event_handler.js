@@ -200,6 +200,7 @@ class RemoteEventHandler {
   onRespawnRequest(player, data, socket) {
     if (player.health > 0) return
     player.respawnIfReady()
+    if (player.health === 0) return
     this.getSocketUtil().emit(socket, "Respawn", {})
   }
   async onResumeGame(player, data, socket) {

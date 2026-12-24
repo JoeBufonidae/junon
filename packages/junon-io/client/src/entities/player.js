@@ -62,7 +62,7 @@ class Player extends BaseEntity {
       this.renderDeadBody()
       if (this.isMe()) {
         this.game.showDeathScreenImmediate()
-        this.game.showRestartCountdown(Date.now(), Constants.restartCountdown)
+        this.game.showRestartCountdown(Date.now(), data.respawnRemaining ? Math.ceil(data.respawnRemaining / 1000) * 1000 : Constants.restartCountdown)
       }
     }
 

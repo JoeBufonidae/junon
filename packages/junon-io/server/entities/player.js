@@ -662,13 +662,30 @@ class Player extends BaseEntity {
       this.isNewPlayer = true
     }
 
+    this.trackRespawnRemaining()
+
+    // left while dead: stay dead and wait out the rest of the timer
+    if (data.respawnRemaining > 0) this.health = 0
+
     if (this.health === 0) {
-      if (this.game.isPvP()) {
-        this.setRespawnTime()
+      // 1 or less means the timer had already run out
+      if (data.respawnRemaining > 1) {
+        this.lastDestroyedTime = this.game.clock
+        this.respawnTime = this.game.clock + data.respawnRemaining
       } else {
         this.respawn()
       }
     }
+  }
+
+  // saved with the player. above 0 means they were dead
+  // must be an own property, or the save encoder skips it
+  trackRespawnRemaining() {
+    Object.defineProperty(this, 'respawnRemaining', {
+      enumerable: true,
+      configurable: true,
+      get: () => this.health !== 0 ? 0 : Math.max(1, (this.respawnTime || 0) - this.game.clock)
+    })
   }
 
   isImmuneTo(category) {
@@ -2420,11 +2437,16 @@ class Player extends BaseEntity {
   }
 
   getRespawnCooldown() {
+    const custom = this.sector.entityCustomStats[this.id]
+    if (custom && Object.prototype.hasOwnProperty.call(custom, 'respawnTime')) {
+      return custom.respawnTime * 1000
+    }
+
     if (this.sector.eventHandler.restartCooldown) {
       return this.sector.eventHandler.restartCooldown
     }
 
-    return Constants.restartCooldown
+    return Constants.restartCountdown
   }
 
   isPlayer() {

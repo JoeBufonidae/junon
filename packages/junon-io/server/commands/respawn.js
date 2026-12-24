@@ -25,9 +25,11 @@ class Respawn extends BaseCommand {
     }
 
     targetPlayers.forEach((targetPlayer) => {
-      if (targetPlayer.health > 0) {
-        targetPlayer.respawn()
+      if (targetPlayer.health === 0 && this.game.isPvP()) {
+        this.sector.findNewTeamSpawn([targetPlayer])
       }
+      targetPlayer.respawn()
+      targetPlayer.emitSocket("Respawn", {})
     })
 
   }

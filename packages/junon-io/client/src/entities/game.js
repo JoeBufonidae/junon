@@ -3063,6 +3063,9 @@ class Game {
   }
 
   displayError(msg, options = {}) {
+    // no captions on top of the death screen
+    if (this.deathScreen.style.display === 'block') return
+
     msg = i18n.t(msg)
 
 
@@ -4556,7 +4559,7 @@ arrow.style.setProperty('--arrow-color',realColor)
 
 
     if (!this.isTutorial()) {
-      if (this.isCreatedByPlayer()) {
+      if (this.isCreatedByPlayer() && !(data.respawnRemaining > 0)) {
         this.welcomeMenu.open()
       }
       this.walkthroughMenu.close()
@@ -4605,6 +4608,15 @@ arrow.style.setProperty('--arrow-color',realColor)
       data.fullMap.chunks.forEach((chunk) => {
         this.sector.onChunk(chunk, { sync: true })
       })
+    }
+
+    // rejoined while dead: dark death screen with the time that is left
+    if (data.respawnRemaining > 0) {
+      this.showDeathScreenImmediate()
+      this.deathScreen.classList.remove('now')
+      this.deathScreen.style.display = 'block'
+      this.deathScreen.style.opacity = 0.85
+      this.showRestartCountdown(Date.now(), Math.ceil(data.respawnRemaining / 1000) * 1000)
     }
 
     // let joinDuration = Date.now() - this.joinGameTime
@@ -4742,6 +4754,8 @@ arrow.style.setProperty('--arrow-color',realColor)
 
 
   hideDeathMessage() {
+    clearInterval(this.restartCountdownInterval)
+
     if (this.deathMessageTween) {
       this.deathMessageTween.stop()
       this.deathMessageTween = null
@@ -4806,22 +4820,30 @@ arrow.style.setProperty('--arrow-color',realColor)
 
   }
 
+  formatCountdown(totalSeconds) {
+    if (totalSeconds <= 60) return totalSeconds
+    const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0')
+    const seconds = String(totalSeconds % 60).padStart(2, '0')
+    return `${minutes}:${seconds}`
+  }
+
   showRestartCountdown(startTime, duration) {
+    clearInterval(this.restartCountdownInterval)
     let durationInSeconds = duration / 1000
     document.querySelector("#restart_countdown").style.display = 'block'
-    document.querySelector("#restart_countdown_number").innerText = durationInSeconds
+    document.querySelector("#restart_countdown_number").innerText = this.formatCountdown(durationInSeconds)
     document.querySelector("#restart_btn").style.display = 'none'
 
     this.restartCountdownInterval = setInterval(() => {
       let elapsed = Date.now() - startTime
       let remaining = Math.max(0, duration - elapsed)
-      let remainingInSeconds = Math.round(remaining / 1000)
+      let remainingInSeconds = Math.ceil(remaining / 1000)
       if (remainingInSeconds === 0) {
         clearInterval(this.restartCountdownInterval)
         document.querySelector("#restart_countdown").style.display = 'none'
         document.querySelector("#restart_btn").style.display = 'inline-block'
       } else {
-        document.querySelector("#restart_countdown_number").innerText = remainingInSeconds
+        document.querySelector("#restart_countdown_number").innerText = this.formatCountdown(remainingInSeconds)
       }
     }, 1000)
   }
