@@ -176,6 +176,12 @@ class Corpse extends BaseEntity {
     }
   }
 
+  // golems always drop 5-15 sulfur; other mobs keep the normal drop
+  getGolemSulfurCount(mobKlass) {
+    if (mobKlass.name !== "Golem") return undefined
+    return 5 + Math.floor(Math.random() * 11)
+  }
+
   harvest(dropPosition) {
     let mobKlass = this.sector.getMobKlassForType(this.type)
 
@@ -183,8 +189,9 @@ class Corpse extends BaseEntity {
 
     let drop = mobKlass.prototype.getDrop()
     if (drop) {
-      if (this.sector.isLobby() || Math.random() < 0.8) {
-        pickup = Pickup.createDrop({ sector: this.sector, x: dropPosition.x, y: dropPosition.y, type: drop })
+      const count = this.getGolemSulfurCount(mobKlass)
+      if (count || this.sector.isLobby() || Math.random() < 0.8) {
+        pickup = Pickup.createDrop({ sector: this.sector, x: dropPosition.x, y: dropPosition.y, type: drop, count: count })
       }
     }
 
@@ -199,8 +206,9 @@ class Corpse extends BaseEntity {
     let item
 
     if (drop) {
-      if (Math.random() < 0.8) {
-        item = this.sector.createItem(drop)
+      const count = this.getGolemSulfurCount(mobKlass)
+      if (count || Math.random() < 0.8) {
+        item = this.sector.createItem(drop, count ? { count: count } : {})
       }
     }
 

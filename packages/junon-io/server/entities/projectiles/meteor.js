@@ -67,10 +67,49 @@ class Meteor extends BaseProjectile {
         if (platform) platform.remove()
 
         new Terrains.MeteoriteAsteroid(this.sector, row, col)
+        this.trySpawnGolem(boundingBox)
       }
     }
   }
 
+
+  // golems only arrive with meteors: 1 in 3, on the closest surface within 5 tiles
+  trySpawnGolem(boundingBox) {
+    if (!this.sector.shouldMobsAutospawn()) return
+    if (Math.random() >= 1 / 3) return
+
+    const [row, col] = this.getCoordsFromBoundingBox(boundingBox)[0]
+    this.rockTile = { row: row, col: col }
+    const spot = this.findGolemSpot(row, col, 5)
+    if (!spot) return
+
+    const half = Constants.tileSize / 2
+    this.sector.spawnMob({ x: spot.col * Constants.tileSize + half, y: spot.row * Constants.tileSize + half, type: "Golem" })
+  }
+
+  findGolemSpot(row, col, maxDistance) {
+    const spots = []
+    for (let r = row - maxDistance; r <= row + maxDistance; r++) {
+      for (let c = col - maxDistance; c <= col + maxDistance; c++) {
+        spots.push({ row: r, col: c, distance: Math.hypot(r - row, c - col) })
+      }
+    }
+
+    return spots.sort((a, b) => a.distance - b.distance).find((spot) => this.canHoldGolem(spot.row, spot.col))
+  }
+
+  canHoldGolem(row, col) {
+    if (this.sector.groundMap.isOutOfBounds(row, col)) return false
+    if (this.rockTile && this.rockTile.row === row && this.rockTile.col === col) return false
+
+    const tile = this.sector.pathFinder.getTile(row, col)
+    if (tile && (tile.hasCategory("wall") || (tile.isBuilding() && tile.isStructure()))) return false
+
+    if (this.sector.platformMap.get(row, col)) return true // floor, soil, lattice
+
+    const ground = this.sector.groundMap.get(row, col)
+    return !!ground && ground.isGroundTile()
+  }
 
   damageTargets(entities) {
     entities.forEach((entity) => {

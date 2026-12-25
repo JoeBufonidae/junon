@@ -2918,6 +2918,7 @@ Object.assign(BaseMob.prototype, Attacker.prototype, {
     return this.canDamage(target)
   },
   canDamage(target, checkTrap = true, allowWall = false) {
+    if (this.getTypeName() === "Golem" && target.isMob() && target.getTypeName() === "Messenger") return false
     if (target.isMob() && target.status === Protocol.definition().MobStatus.Neutral) return false
     if (this.isFriendlyUnit(target)) return false
     if (target.hasCategory("ghost")) return false

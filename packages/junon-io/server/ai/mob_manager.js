@@ -152,7 +152,6 @@ class MobManager {
       }
 
       this.spawnLandMob(player, "Slime")
-      this.spawnLandMob(player, "Golem")
       this.spawnLandMob(player, "Mantis")
     })
 
