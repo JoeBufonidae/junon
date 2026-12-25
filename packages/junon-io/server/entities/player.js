@@ -2446,7 +2446,10 @@ class Player extends BaseEntity {
       return this.sector.eventHandler.restartCooldown
     }
 
-    return Constants.restartCountdown
+    if (this.game.isPeaceful()) return 0
+    if (this.game.isHardcore()) return 15 * 1000
+    if (this.game.isPvP()) return Constants.restartCountdown
+    return 5 * 1000 // survival
   }
 
   isPlayer() {

@@ -5091,6 +5091,7 @@
       "maxCount": 1
     },
     "HangarController": {
+      "hasNoInteractAction": true,
       "width": 32,
       "height": 64,
       "cost": {
@@ -5311,6 +5312,7 @@
       "description": "Controls multiple power sources. Can turn them off/on"
     },
     "WaterPump": {
+      "hasNoInteractAction": true,
       "width": 64,
       "height": 96,
       "isInteractable": true,
@@ -5354,6 +5356,7 @@
       "description": "Allows player to create a new base."
     },
     "Core": {
+      "hasNoInteractAction": true,
       "width": 64,
       "height": 64,
       "cost": {
@@ -6016,6 +6019,7 @@
       "description": "A keypad-protected storage crate"
     },
     "SolarPanel": {
+      "hasNoInteractAction": true,
       "width": 64,
       "height": 32,
       "cost": {
@@ -6899,7 +6903,7 @@
       },
       "description": "Turns copper bars and glass into circuit boards at high efficiency"
     },
-    "OilRefinery": { "categories": {"power_consumer": true},
+    "OilRefinery": {"hasNoInteractAction": true,  "categories": {"power_consumer": true},
       "width": 96,
       "height": 96,
       "isInteractable": true,
@@ -6968,6 +6972,7 @@
       "description": "Extracts rare resources from oil underground. Needs fuel and power."
     },
     "PowerGenerator": {
+      "hasNoInteractAction": true,
       "width": 64,
       "height": 96,
       "cost": {

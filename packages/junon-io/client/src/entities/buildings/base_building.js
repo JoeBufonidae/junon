@@ -218,6 +218,11 @@ class BaseBuilding extends BaseEntity {
     return this.prototype.getStats(ship.level).count
   }
 
+  // false for things where pressing E would do nothing
+  hasInteractAction() {
+    return this.hasMenu() || (this.isInteractable() && !this.getConstants().hasNoInteractAction)
+  }
+
   onClick(options) {
     if (this.isEquipDisplay) return
 
@@ -228,6 +233,11 @@ class BaseBuilding extends BaseEntity {
     }
 
     if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
+      // out to deconstruct range: still highlight it, but it is too far to use
+      if (Helper.isTargetWithinRange(this.game.player, this) && !this.game.player.isControllingGhost()) {
+        this.game.selectEntity(this)
+        if (options && options.isRightClick && this.hasInteractAction()) this.game.displayError("Too far")
+      }
       return
     }
 

@@ -500,7 +500,7 @@ class Game {
     // out of reach: do not open menus on screen (the server refuses too); reach is Helper.ENTITY_ACTION_RANGE
     if (this.player && entity.isBuildingType() && !this.player.isSpectating() &&
         this.distanceBetween(this.player, entity) >= Helper.ENTITY_ACTION_RANGE) {
-      this.displayError("Too far")
+      if (entity.hasInteractAction()) this.displayError("Too far")
       return
     }
 
@@ -4849,6 +4849,11 @@ arrow.style.setProperty('--arrow-color',realColor)
 
   showRestartCountdown(startTime, duration) {
     clearInterval(this.restartCountdownInterval)
+    if (!duration) {
+      document.querySelector("#restart_countdown").style.display = 'none'
+      document.querySelector("#restart_btn").style.display = 'inline-block'
+      return
+    }
     let durationInSeconds = duration / 1000
     document.querySelector("#restart_countdown").style.display = 'block'
     document.querySelector("#restart_countdown_number").innerText = this.formatCountdown(durationInSeconds)
