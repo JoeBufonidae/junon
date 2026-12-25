@@ -7096,7 +7096,7 @@
       },
       "description": "Decorative Computer Terminal"
     },
-    "OxygenAnalyzer": {"width": 32, "height": 32, "hasMenu": true, "isInteractable": true, "showInteractTooltip": true, "categories": {"oxygen_conduit": true}, "cost": {"gold": 250}, "requirements": {"IronBar": 10, "CircuitBoard": 5}, "stats": {"health": 100, "count": 25}, "label": "Oxygen Analyzer", "description": "Reports on the oxygen system it is piped to"},
+    "OxygenAnalyzer": {"width": 32, "height": 32, "hasMenu": true, "isInteractable": true, "showInteractTooltip": true, "categories": {"oxygen_conduit": true, "power_consumer": true}, "cost": {"gold": 250}, "requirements": {"IronBar": 10, "CircuitBoard": 5}, "stats": {"health": 100, "count": 25, "powerConsumption": 10}, "label": "Oxygen Analyzer", "description": "Reports on the oxygen system it is piped to"},
     "Television": {
       "width": 32,
       "height": 32,

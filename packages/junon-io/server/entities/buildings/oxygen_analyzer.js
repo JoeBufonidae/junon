@@ -25,6 +25,8 @@ class OxygenAnalyzer extends BaseBuilding {
   }
 
   getReport() {
+    if (!this.hasMetPowerRequirement()) return { powered: false }
+
     const network = this.oxygenNetwork
     const producers = network ? Object.values(network.producers).map((hit) => hit.entity) : []
     const storages = network ? Object.values(network.storages).map((hit) => hit.entity) : []

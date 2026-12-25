@@ -16,6 +16,7 @@ class OxygenAnalyzerMenu extends BaseMenu {
     if (!this.entity.content) return "> connecting..."
 
     const r = JSON.parse(this.entity.content)
+    if (r.powered === false) return "> no power"
     if (!r.connected) return "> no oxygen system connected"
 
     const use = r.roomUse + r.cropUse + r.breathing + r.suitUse
