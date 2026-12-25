@@ -557,7 +557,40 @@ class Room extends Network {
   }
 
   executeTurn() {
+    this.consumeRoomOxygen()
     this.checkOxygenLevels()
+  }
+
+  // open floor only: the airtight edge tiles (walls, doors) don't count
+  getFloorTileCount() {
+    return Object.keys(this.tiles).filter((key) => !this.edgeTiles[key]).length
+  }
+
+  getCrops() {
+    return Object.values(this.sector.crops || {}).filter((crop) => {
+      const tile = this.sector.platformMap.get(crop.getRow(), crop.getCol())
+      return !!tile && tile.room === this
+    })
+  }
+
+  // 1 oxygen per 50 crops (rounded up)
+  getCropOxygenUse() {
+    return Math.ceil(this.getCrops().length / 50)
+  }
+
+  // bigger rooms need more oxygen: 1 per 100 floor tiles (rounded up) each cycle
+  consumeRoomOxygen() {
+    if (!this.sector.settings["isOxygenEnabled"] || !this.isOxygenated) return
+
+    const interval = Constants.physicsTimeStep * Constants.oxygenProductionConsumptionRate
+    if (this.sector.game.timestamp % interval !== 0) return
+
+    let remaining = Math.ceil(this.getFloorTileCount() / 100) + this.getCropOxygenUse()
+    for (let storage of this.getAccessibleOxygenStorages()) {
+      if (remaining <= 0) break
+      const amount = Math.min(remaining, storage.getResourceStored("oxygen"))
+      if (amount > 0) remaining -= storage.consumeResource("oxygen", amount)
+    }
   }
 
   updateSpatialTree() {
