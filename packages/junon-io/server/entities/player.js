@@ -3799,7 +3799,7 @@ class Player extends BaseEntity {
   }
 
   wakeupOnFullStamina() {
-    if (this.stamina === this.getMaxStamina()) {
+    if (this.stamina >= this.getStaminaCap()) {
       this.wakeup()
     }
   }
@@ -3910,6 +3910,7 @@ class Player extends BaseEntity {
     this.consumePoison()
     this.checkOxygenExposure()
     this.consumeOxygen()
+    this.capStaminaToOxygen()
     this.raiseBodyOxygenToSuit()
     this.consumeHunger()
     this.recoverMaxHealth()
@@ -4240,6 +4241,21 @@ class Player extends BaseEntity {
 
   forceOxygenConsumption() {
     this.forceConsumeOxygen = true
+  }
+
+  // stamina can't be higher than oxygen, compared as percentages
+  getStaminaCap() {
+    const max = this.getMaxStamina()
+    if (!this.sector.settings["isOxygenEnabled"]) return max
+
+    // the player's own oxygen, not the suit's supply (suit damage already drains stamina)
+    const ratio = Math.max(0, Math.min(1, this.oxygen / Constants.Player.oxygen))
+    return Math.floor(max * ratio)
+  }
+
+  capStaminaToOxygen() {
+    const cap = this.getStaminaCap()
+    if (this.stamina > cap) this.setStamina(cap)
   }
 
   consumeOxygen() {

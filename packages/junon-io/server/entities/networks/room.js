@@ -614,9 +614,7 @@ class Room extends Network {
       cb(this.vents[id])
     }
 
-    for (let id in this.oxygenStorages) {
-      cb(this.oxygenStorages[id])
-    }
+    // tanks and generators only reach a room through a ventilator
   }
 
   getRoomComponents(cb) {
