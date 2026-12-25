@@ -182,6 +182,7 @@ message MessageWrapper {
     SetZoom SetZoom = 189;
      ClaimColony ClaimColony = 190;
      ColonyClaimed ColonyClaimed = 191;
+    AlarmAlert AlarmAlert = 192;
   }
 }
 
@@ -1643,4 +1644,8 @@ message SetZoom {
   float level = 1;
   float minZoom = 2;
   float maxZoom = 3;
+}
+
+message AlarmAlert {
+  uint32 level = 1;
 }

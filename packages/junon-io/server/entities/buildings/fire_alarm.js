@@ -6,11 +6,22 @@ class FireAlarm extends BaseBuilding {
 
   onConstructionFinished() {
     super.onConstructionFinished()
+    if (!this.sector.alarmBuildings) this.sector.alarmBuildings = new Set()
+    this.sector.alarmBuildings.add(this)
     this.container.addProcessor(this)
     this.setOpen(false)
   }
 
+  getAlertLevel() {
+    return this.isOpen ? 2 : 0
+  }
+
+  getAlertRoom() {
+    return this.getRoom()
+  }
+
   unregister() {
+    if (this.sector.alarmBuildings) this.sector.alarmBuildings.delete(this)
     this.setSprinklers(false)
     super.unregister()
     this.container.removeProcessor(this)
@@ -41,8 +52,9 @@ class FireAlarm extends BaseBuilding {
     if (this.game.timestamp % Constants.physicsTimeStep !== 0) return
 
     const room = this.getRoom()
-    const isAlarming = !!room && this.hasMetPowerRequirement() &&
-      Object.values(this.sector.flames).some((flame) => flame.isOnFire() && (this.sector.getRoomsOfEntity(flame).includes(room) || room.hasTile({ row: flame.getRow(), col: flame.getCol() })))
+    const isAlarming = this.hasMetPowerRequirement() &&
+      Object.values(this.sector.flames).some((flame) => flame.isOnFire() && (room ? (this.sector.getRoomsOfEntity(flame).includes(room) || room.hasTile({ row: flame.getRow(), col: flame.getCol() }))
+        : Math.max(Math.abs(flame.getRow() - this.getRow()), Math.abs(flame.getCol() - this.getCol())) <= 8))
 
     this.setOpen(isAlarming)
     this.setSprinklers(isAlarming)

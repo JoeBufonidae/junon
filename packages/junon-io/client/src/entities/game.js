@@ -1576,6 +1576,7 @@ class Game {
     SocketUtil.on("RenderStorage", this.onRenderStorage.bind(this))
     SocketUtil.on("Teleport", this.onTeleport.bind(this))
     SocketUtil.on("SetZoom", this.onSetZoom.bind(this))
+    SocketUtil.on("AlarmAlert", this.onAlarmAlert.bind(this))
     SocketUtil.on("ErrorMessage", this.onErrorMessage.bind(this))
     SocketUtil.on("MineralCapacityReached", this.onMineralCapacityReached.bind(this))
     SocketUtil.on("ShowStarMap", this.onShowStarMap.bind(this))
@@ -4355,7 +4356,25 @@ arrow.style.setProperty('--arrow-color',realColor)
     }
   }
 
+  onAlarmAlert(data) {
+    const level = data.level || 0
+    const isAir = level === 1
+    if (!level && !this.alarmAlertLevel) return
+    this.alarmAlertLevel = level
+
+    this.hudAlertContainer.tint = isAir ? 0x2b7fff : 0xff0000
+    document.querySelector(".hud_alert_title").innerText = isAir ? "NO OXYGEN DETECTED" : "FIRE DETECTED"
+    document.querySelector(".hud_alert_container").style.backgroundColor = isAir ? "#1d4f9c" : ""
+
+    if (level) {
+      this.startHudAlertTween()
+    } else {
+      this.stopHudAlertTween()
+    }
+  }
+
   startAlarm() {
+    document.querySelector(".hud_alert_title").innerText = "FIRE DETECTED"
     this.startHudAlertTween()
   }
 
@@ -4856,6 +4875,7 @@ arrow.style.setProperty('--arrow-color',realColor)
 
   removeDataFromPreviousGame(options = {}) {
     try {
+      this.onAlarmAlert({ level: 0 })
       this.stopHudAlertTween()
       this.stopScreenWarp()
 

@@ -6,6 +6,8 @@ class AirAlarm extends BaseBuilding {
 
   onConstructionFinished() {
     super.onConstructionFinished()
+    if (!this.sector.alarmBuildings) this.sector.alarmBuildings = new Set()
+    this.sector.alarmBuildings.add(this)
 
     this.checkAir()
   }
@@ -43,7 +45,16 @@ class AirAlarm extends BaseBuilding {
     }
   }
 
+  getAlertLevel() {
+    return this.isOpen ? 1 : 0
+  }
+
+  getAlertRoom() {
+    return this.room
+  }
+
   unregister() {
+    if (this.sector.alarmBuildings) this.sector.alarmBuildings.delete(this)
     super.unregister()
     this.container.removeProcessor(this)
   }

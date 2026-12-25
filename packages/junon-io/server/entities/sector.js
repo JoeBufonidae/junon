@@ -3239,8 +3239,36 @@ initSettings(entities) {
     this.game.triggerEvent("FlameRemoved", { row: entity.getRow(), col: entity.getCol() })
   }
 
+  // who should see an alarm flash: same room, or within 8 tiles if the alarm lost its room
+  updateAlarmAlerts() {
+    const active = []
+    for (let alarm of this.alarmBuildings || []) {
+      const room = alarm.getAlertRoom()
+      if (room) alarm.hadRoom = true
+      const level = alarm.getAlertLevel()
+      // an alarm that never had a room only counts if it is a fire alarm
+      if (level && (room || alarm.hadRoom || level === 2)) active.push({ alarm, room, level })
+    }
+
+    this.game.forEachPlayer((player) => {
+      const playerRoom = player.getRoom() || this.getRoom(player.getRow(), player.getCol())
+      let result = 0
+      active.forEach(({ alarm, room, level }) => {
+        const isAffected = room ? room === playerRoom
+          : Math.max(Math.abs(player.getRow() - alarm.getRow()), Math.abs(player.getCol() - alarm.getCol())) <= 8
+        if (isAffected) result = Math.max(result, level)
+      })
+
+      if ((player.alarmAlertLevel || 0) !== result) {
+        player.alarmAlertLevel = result
+        player.emitSocket("AlarmAlert", { level: result })
+      }
+    })
+  }
+
   executeTurn() {
     this.eventHandler.resetProcessingEvents()
+    if (this.game.timestamp % Constants.physicsTimeStep === 0) this.updateAlarmAlerts()
 
     for (let entityId in this.flames) {
       let entity = this.flames[entityId]

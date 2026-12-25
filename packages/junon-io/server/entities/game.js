@@ -2722,6 +2722,7 @@ async setGameMode(gameMode) {
 
   // a new tab has no memory of zoom limits set by command blocks, so send the world's current ones
   sendZoomToResumedPlayer(player) {
+    player.alarmAlertLevel = 0 // a new tab needs to be told again
     const customStats = (this.sector && this.sector.entityCustomStats && this.sector.entityCustomStats[player.id]) || {}
     const minZoom = customStats.minZoom != null ? customStats.minZoom : (player.minZoom || 0.5)
     const maxZoom = customStats.maxZoom != null ? customStats.maxZoom : (player.maxZoom || 3)

@@ -7977,7 +7977,8 @@ html[lang='ja'] .sidebar_text li {
     position: absolute;
     top: 60px;
     left: 50%;
-    margin-left: -80px;
+    transform: translateX(-50%);
+    white-space: nowrap;
     /*background-color: #8a6407;*/
     background-color: #7c2521;
     border: solid 2px white;
@@ -7988,7 +7989,7 @@ html[lang='ja'] .sidebar_text li {
 .hud_alert_title {
     color: #555;
     background-color: white;
-    margin-top: 10px;
+    margin: 10px 0;
     padding: 5px 15px;
     opacity: 0.8;
 }
