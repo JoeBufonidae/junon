@@ -647,20 +647,29 @@ initSettings(entities) {
     if (!entities) return
 
     if (entities.mobCustomStats) {
-      this.mobCustomStats = entities.mobCustomStats
+      this.mobCustomStats = this.onlySavedStats(entities.mobCustomStats)
     }
 
     if (entities.buildingCustomStats) {
-      this.buildingCustomStats = entities.buildingCustomStats
+      this.buildingCustomStats = this.onlySavedStats(entities.buildingCustomStats)
     }
 
     if (entities.entityCustomStats) {
-      this.entityCustomStats = entities.entityCustomStats
+      this.entityCustomStats = this.onlySavedStats(entities.entityCustomStats)
     }
 
     if (entities.itemCustomStats) {
-      this.itemCustomStats = entities.itemCustomStats
+      this.itemCustomStats = this.onlySavedStats(entities.itemCustomStats)
     }
+  }
+
+  // keep only values that were really saved, so unset stats use their defaults
+  onlySavedStats(statMap) {
+    const result = {}
+    for (let id in statMap) {
+      result[id] = Object.assign({}, statMap[id])
+    }
+    return result
   }
 
   setCustomMobStat(type, stats) {

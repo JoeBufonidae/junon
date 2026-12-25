@@ -70,6 +70,12 @@ message CustomStat {
   uint32 usage = 6;
   uint32 capacity = 7;
   uint32 respawnTime = 8;
+  uint32 fovAngle = 9;
+  uint32 fovRange = 10;
+  float minZoom = 11;
+  float maxZoom = 12;
+  bool fovImmunity = 13;
+  uint32 maxHealthRegen = 14;
 }
 
 message Sellable {
