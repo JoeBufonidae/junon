@@ -1493,8 +1493,123 @@ class Sector {
     }
   }
 
+  // returns how far (in radians) the player's view turned since the last call
+  trackTurn(player) {
+    let last = player.getRadAngle()
+    return () => {
+      const now = player.getRadAngle()
+      const turned = Math.abs(Math.atan2(Math.sin(now - last), Math.cos(now - last)))
+      last = now
+      return turned || 0
+    }
+  }
+
+  // soft appearance: fades in over 0.4s, faster the more the two of you move apart or together
+  fadeInEntity(entity) {
+    const sprite = entity && entity.sprite
+    const player = this.game.player
+    if (!sprite || !player || entity === player) return
+
+    const offset = () => ({ x: entity.getX() - player.getX(), y: entity.getY() - player.getY() })
+    let last = offset()
+    let lastTime = performance.now()
+    let progress = 0
+    const turnedSince = this.trackTurn(player)
+    sprite.alpha = 0
+    let written = sprite.alpha
+
+    const step = (time) => {
+      if (sprite.alpha !== written) return // something else took over the transparency
+
+      const now = offset()
+      progress += Math.max(0, time - lastTime) / 200 + Math.hypot(now.x - last.x, now.y - last.y) / 32 + turnedSince() / (Math.PI / 6)
+      last = now
+      lastTime = time
+      sprite.alpha = Math.min(1, progress)
+      written = sprite.alpha
+      if (progress < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+
+  // picture-only copy of a sprite and its parts
+  copySprite(source) {
+    if (source instanceof PIXI.Graphics || source instanceof PIXI.Text) return null
+
+    const copy = source instanceof PIXI.Sprite ? new PIXI.Sprite(source.texture) : new PIXI.Container()
+    if (source.anchor) copy.anchor.copy(source.anchor)
+    if (source.tint !== undefined) copy.tint = source.tint
+    copy.position.copy(source.position)
+    copy.scale.copy(source.scale)
+    copy.pivot.copy(source.pivot)
+    copy.rotation = source.rotation
+    copy.alpha = source.alpha
+    copy.visible = source.visible
+
+    source.children.forEach((child) => {
+      const childCopy = this.copySprite(child)
+      if (childCopy) copy.addChild(childCopy)
+    })
+    return copy
+  }
+
+  fadeOutEntity(entity) {
+    const sprite = entity && entity.sprite
+    const player = this.game.player
+    if (!sprite || !sprite.parent || !sprite.visible || !player || entity === player) return
+    if (entity.health === 0) return
+
+    const ghost = this.copySprite(sprite)
+    if (!ghost) return
+    sprite.parent.addChild(ghost)
+    this.ghosts = this.ghosts || {}
+    this.ghosts[entity.id] = ghost
+
+    const startAlpha = ghost.alpha
+    let last = { x: player.getX(), y: player.getY() }
+    let lastTime = performance.now()
+    let progress = 0
+    const turnedSince = this.trackTurn(player)
+
+    const step = (time) => {
+      if (!ghost.parent) return
+
+      const now = { x: player.getX(), y: player.getY() }
+      progress += Math.max(0, time - lastTime) / 200 + Math.hypot(now.x - last.x, now.y - last.y) / 32 + turnedSince() / (Math.PI / 6)
+      last = now
+      lastTime = time
+      ghost.alpha = Math.max(0, startAlpha * (1 - progress))
+
+      if (progress < 1) {
+        requestAnimationFrame(step)
+      } else {
+        this.removeGhost(entity.id, ghost)
+      }
+    }
+    requestAnimationFrame(step)
+  }
+
+  removeGhost(id, ghost = this.ghosts && this.ghosts[id]) {
+    if (!ghost) return
+    if (ghost.parent) ghost.parent.removeChild(ghost)
+    if (this.ghosts[id] === ghost) delete this.ghosts[id]
+  }
+
   onEntityUpdated(data) {
     this.arrayifyChunkEntityData(data)
+
+    const appearing = !this.isFovMode() ? [] : [].concat(data.mobs || [], data.players || [])
+      .filter((item) => !this.getEntity(item.id))
+      .map((item) => item.id)
+
+    // came back before its copy finished fading
+    appearing.forEach((id) => this.removeGhost(id))
+
+    if (this.isFovMode()) {
+      [].concat(data.mobs || [], data.players || [])
+        .filter((item) => item.clientMustDelete)
+        .forEach((item) => this.fadeOutEntity(this.getEntity(item.id)))
+    }
 
     if (data.hasOwnProperty("terrains") || data.hasOwnerProperty("buildings")) {
       this.syncTerrains(data)
@@ -1510,6 +1625,8 @@ class Sector {
     this.syncWithServerForGroups(["transports"], data)
 
     this.syncRoomTiles(data)
+
+    appearing.forEach((id) => this.fadeInEntity(this.getEntity(id)))
   }
 
   syncRoomTiles(data, attempt = 0) {
