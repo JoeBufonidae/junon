@@ -6181,7 +6181,7 @@
       "stats": {"health": 100, "count": 100},
       "label": "Item Holder",
       "categories": {"editable_permissions": true},
-      "description": "Holds any item or stack. Keep a fire extinguisher here, then hold it and use it on flames to put them out."
+      "description": "Holds any item or stack."
     },
     "FireAlarm": {
       "width": 32, "height": 32,

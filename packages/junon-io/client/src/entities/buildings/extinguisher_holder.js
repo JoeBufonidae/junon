@@ -12,26 +12,48 @@ class ExtinguisherHolder extends BaseBuilding {
   }
 
   getSpritePath() {
-    return "fire_extinguisher.png"
+    return "item_holder.png"
   }
 
   getBuildingSprite() {
     const sprite = new PIXI.Container()
 
-    const plate = new PIXI.Graphics()
-    plate.beginFill(0x8b1e1e)
-    plate.drawRect(-13, -13, 26, 26)
-    plate.endFill()
+    const plate = new PIXI.Sprite(PIXI.utils.TextureCache["white.png"])
+    plate.anchor.set(0.5)
+    plate.width = 26
+    plate.height = 26
+    this.baseSprite = plate
+    this.setColorIndex(this.colorIndex)
 
     this.itemSprite = new PIXI.Sprite(PIXI.utils.TextureCache["fire_extinguisher.png"])
     this.itemSprite.anchor.set(0.5)
     this.itemSprite.scale.set(Math.min(1, 28 / Math.max(this.itemSprite.texture.width, this.itemSprite.texture.height)))
     this.itemSprite.visible = !!this.isOpen
 
+    const border = new PIXI.Sprite(PIXI.utils.TextureCache["white.png"])
+    border.anchor.set(0.5)
+    border.width = 30
+    border.height = 30
+    border.tint = 0x000000
+
+    sprite.addChild(border)
     sprite.addChild(plate)
     sprite.addChild(this.itemSprite)
     this.showStoredItem()
     return sprite
+  }
+
+  setColorIndex(colorIndex) {
+    this.colorIndex = colorIndex
+    if (!this.baseSprite) return
+
+    if (!colorIndex) {
+      this.baseSprite.tint = 0x8b1e1e
+    } else if (this.game.colors[colorIndex]) {
+      this.baseSprite.tint = this.game.colors[colorIndex].value
+    } else {
+      this.baseSprite.tint = colorIndex - 38
+    }
   }
 
   onContentChanged() {

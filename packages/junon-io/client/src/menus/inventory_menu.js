@@ -50,7 +50,7 @@ class InventoryMenu extends BaseMenu {
       let isLowWall = type === Protocol.definition().BuildingType.LowWall
       let isWall = type === Protocol.definition().BuildingType.Wall || type === Protocol.definition().BuildingType.Wall3d
       let isWindow = type === Protocol.definition().BuildingType.Window || type === Protocol.definition().BuildingType.ArmoredWindow
-      if (isFloor || isWall || isCage || isLowWall || isWindow) {
+      if (isFloor || isWall || isCage || isLowWall || isWindow || type === Protocol.definition().BuildingType.ExtinguisherHolder) {
         this.game.colorPickerMenu.open({ colors: this.game.colors, entityId: null })
       }
     }

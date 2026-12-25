@@ -4,6 +4,10 @@ const BaseBuilding = require("./base_building")
 
 class ExtinguisherHolder extends BaseBuilding {
 
+  hasCustomColors() {
+    return true
+  }
+
   onConstructionFinished() {
     super.onConstructionFinished()
     this.container.addProcessor(this)

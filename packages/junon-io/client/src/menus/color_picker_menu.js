@@ -72,7 +72,8 @@ class ColorPickerMenu extends BaseMenu {
       Protocol.definition().BuildingType.Wall,
       Protocol.definition().BuildingType.LowWall,
       Protocol.definition().BuildingType.Window,
-      Protocol.definition().BuildingType.ArmoredWindow
+      Protocol.definition().BuildingType.ArmoredWindow,
+      Protocol.definition().BuildingType.ExtinguisherHolder
     ]
     if (isFloor || wallTypes.indexOf(buildingType) !== -1) {
       if (this.colorIndex) {
