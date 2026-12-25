@@ -144,6 +144,9 @@ class BaseEntity {
   }
 
   static getCraftTypeName(content) {
+    let constants = this.prototype.getConstants()
+    if (constants && constants.label) return constants.label
+
     let type = this.getType()
     return Helper.getTypeNameById(type).replace(/([A-Z])/g, ' $1').trim() // space before capital letters
   }

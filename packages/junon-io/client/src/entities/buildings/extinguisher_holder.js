@@ -30,7 +30,27 @@ class ExtinguisherHolder extends BaseBuilding {
 
     sprite.addChild(plate)
     sprite.addChild(this.itemSprite)
+    this.showStoredItem()
     return sprite
+  }
+
+  onContentChanged() {
+    this.showStoredItem()
+  }
+
+  // content is the stored item's type number
+  showStoredItem() {
+    if (!this.itemSprite || !this.content) return
+
+    const Item = require("./../item")
+    const klass = Item.getKlass(parseInt(this.content))
+    const texture = klass && PIXI.utils.TextureCache[klass.prototype.getSpritePath()]
+    if (!texture) return
+
+    this.itemSprite.texture = texture
+    const longest = Math.max(texture.width, texture.height)
+    const isSquare = Math.min(texture.width, texture.height) / longest > 0.8
+    this.itemSprite.scale.set(Math.min(1, (isSquare ? 24 : 56) / longest))
   }
 
   onOpenChanged() {

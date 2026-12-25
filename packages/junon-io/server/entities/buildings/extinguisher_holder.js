@@ -20,8 +20,17 @@ class ExtinguisherHolder extends BaseBuilding {
     this.updateDisplay()
   }
 
+  onStorageChanged(item, index) {
+    super.onStorageChanged(item, index)
+
+    const stored = this.get(0)
+    this.content = stored ? stored.type.toString() : ""
+    this.onStateChanged("content")
+  }
+
   updateDisplay() {
-    const isFull = !!this.get(0)
+    const item = this.get(0)
+    const isFull = !!item
     if (this.isOpen !== isFull) {
       this.isOpen = isFull
       this.onOpenStateChanged()
@@ -35,12 +44,15 @@ class ExtinguisherHolder extends BaseBuilding {
       return
     }
 
-    const held = user.getActiveItem()
-    if (held && held.getTypeName() === "FireExtinguisher") {
-      if (this.get(0)) return user.showError("The holder is full")
-      this.store(user.inventory.retrieve(user.equipIndex))
-    } else if (this.get(0)) {
+    if (!this.isAllowedToView(user)) {
+      user.showError("You dont have permission to use this holder")
+      return
+    }
+
+    if (this.get(0)) {
       this.giveTo(user)
+    } else if (user.getActiveItem()) {
+      this.store(user.inventory.retrieve(user.equipIndex))
     }
 
     this.updateDisplay()

@@ -6179,7 +6179,9 @@
       "cost": {"gold": 100},
       "requirements": {"IronBar": 10},
       "stats": {"health": 100, "count": 100},
-      "description": "Holds a fire extinguisher"
+      "label": "Item Holder",
+      "categories": {"editable_permissions": true},
+      "description": "Holds any item or stack. Keep a fire extinguisher here, then hold it and use it on flames to put them out."
     },
     "FireAlarm": {
       "width": 32, "height": 32,
