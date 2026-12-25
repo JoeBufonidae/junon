@@ -195,6 +195,8 @@ class Stat extends BaseCommand {
       return "[0.1-10]"
     } else if (key === 'fovRange') {
       return "[1-8192]"
+    } else if (key === 'sightRadius') {
+      return "[1-50] blocks"
     } else if (key === 'fovAngle') {
       return "[1-360]"
     } else if (key === 'maxHealthRegen') {
@@ -230,6 +232,8 @@ class Stat extends BaseCommand {
         return parseFloat(value) >= 0.1 && parseFloat(value) <= 10
       case 'fovRange':
         return Number.isInteger(value) && value >= 1 && value <= 8192
+      case 'sightRadius':
+        return Number.isInteger(value) && value >= 1 && value <= 50
       case 'fovAngle':
         return Number.isInteger(value) && value >= 1 && value <= 360
       case 'respawnTime':
@@ -294,6 +298,7 @@ class Stat extends BaseCommand {
         fovRange: custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance(),
         fovAngle: custom.fovAngle != null ? custom.fovAngle : entity.getFovAngle(),
         fovImmunity: custom.fovImmunity === true,
+        sightRadius: entity.getSightRadius(),
         respawnTime: entity.getRespawnCooldown() / 1000,
         maxHealthRegen: custom.maxHealthRegen != null ? custom.maxHealthRegen : entity.getDefaultMaxHealthRegen()
       }
@@ -406,6 +411,7 @@ class Stat extends BaseCommand {
         stats['maxZoom'] = custom.maxZoom != null ? custom.maxZoom : (entity.maxZoom || 3)
         stats['fovRange'] = custom.fovRange != null ? custom.fovRange : entity.getMaxViewDistance()
         stats['fovAngle'] = entity.getFovAngle()
+        stats['sightRadius'] = entity.getSightRadius()
         stats['fovImmunity'] = custom.fovImmunity === true
         stats['respawnTime'] = entity.getRespawnCooldown() / 1000
         stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0
@@ -448,6 +454,7 @@ class Stat extends BaseCommand {
         stats['maxZoom'] = entity.maxZoom || 3
         stats['fovRange'] = entity.getMaxViewDistance()
         stats['fovAngle'] = entity.getFovAngle()
+        stats['sightRadius'] = entity.getSightRadius()
         stats['fovImmunity'] = false
         stats['respawnTime'] = entity.getRespawnCooldown() / 1000
         stats['maxHealthPenalty'] = entity.maxHealthPenalty || 0

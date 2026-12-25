@@ -6778,6 +6778,11 @@ class Player extends BaseEntity {
     return [vx, vy]
   }
 
+  getSightRadius() {
+    const custom = this.sector && this.sector.entityCustomStats && this.sector.entityCustomStats[this.id]
+    return (custom && custom.sightRadius) || Constants.fovSightRadius
+  }
+
   getFovAngle() {
     const custom = this.sector && this.sector.entityCustomStats && this.sector.entityCustomStats[this.id]
     return (custom && custom.fovAngle) || Constants.fovViewAngle

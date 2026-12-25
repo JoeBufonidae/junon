@@ -14,6 +14,7 @@
   "chunkColCount": 16,
   "fovViewDistance": 1536,
   "fovViewAngle": 160,
+  "fovSightRadius": 2,
   "maxStorageCount": 48,
   "maxColonyScreenshots": 2,
   "interactDistance": 128,

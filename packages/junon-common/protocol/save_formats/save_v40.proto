@@ -76,6 +76,7 @@ message CustomStat {
   float maxZoom = 12;
   bool fovImmunity = 13;
   uint32 maxHealthRegen = 14;
+  uint32 sightRadius = 15;
 }
 
 message Sellable {

@@ -24,7 +24,8 @@ class Fov {
     // only rays inside the view cone reach full distance; the rest stop close to the body
     const viewAngle = typeof entity.getFovAngle === "function" ? entity.getFovAngle() : 360
     const lookAngle = viewAngle < 360 ? entity.getRadAngle() * 180 / Math.PI : 0
-    const nearDistance = Constants.tileSize * 1.5
+    const sightRadius = typeof entity.getSightRadius === "function" ? entity.getSightRadius() : Constants.fovSightRadius
+    const nearDistance = Constants.tileSize * (sightRadius + 0.5)
 
     // go through each angle surrounding player
     for(let i = 0; i < 360; i += angleStep) {
