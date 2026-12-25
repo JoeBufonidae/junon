@@ -242,7 +242,7 @@ this.setNameColor(data.nameColor)
       this.status = data.status
     }
 
-    if (data.attackables) {
+    if (data.attackables && data.attackables.length > 0) {
       this.attackables = data.attackables
     }
 
