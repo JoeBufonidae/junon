@@ -51,6 +51,13 @@ class LightManager {
     this.fovMapCanvas.width  = this.container.getColCount()
     this.fovMapCanvas.height = this.container.getRowCount()
     this.fovMapCanvas.id = "fov_canvas"
+
+    // finer, blurred copy of the view mask (this is what gets drawn)
+    const longestSide = Math.max(this.container.getColCount(), this.container.getRowCount())
+    this.fovSmoothScale = Math.max(1, Math.min(4, Math.floor(4096 / longestSide)))
+    this.fovSmoothCanvas = document.createElement("canvas")
+    this.fovSmoothCanvas.width  = this.container.getColCount() * this.fovSmoothScale
+    this.fovSmoothCanvas.height = this.container.getRowCount() * this.fovSmoothScale
     let setting = this.fovMapCanvas.getContext("2d", { willReadFrequently: true })
     // let ctx = this.fovMapCanvas.getContext("2d")
     // ctx.fillStyle = '#333333'
@@ -824,9 +831,30 @@ class LightManager {
     }
   }
 
+  // average 9 slightly shifted copies: a blur that works in every browser
+  drawSmoothFov() {
+    const ctx = this.fovSmoothCanvas.getContext("2d")
+    const width = this.fovSmoothCanvas.width
+    const height = this.fovSmoothCanvas.height
+    const shift = this.fovSmoothScale * 0.6
+
+    ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.globalCompositeOperation = "lighter"
+    ctx.globalAlpha = 1 / 9
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        ctx.drawImage(this.fovMapCanvas, x * shift, y * shift, width, height)
+      }
+    }
+    ctx.restore()
+  }
+
   updateFovMapTexture() {
     if (this.isFovMapChanged) {
       this.isFovMapChanged = false
+      this.drawSmoothFov()
       this.container.fovMapSprite.texture.update()
     }
   }

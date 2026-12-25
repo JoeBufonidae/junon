@@ -1256,7 +1256,8 @@ class Sector {
     this.fovMapSprite.width  = this.getSectorWidth()
     this.fovMapSprite.height = this.getSectorHeight()
     this.fovMapSprite.name = "FovMap"
-    this.fovMapSprite.texture = PIXI.Texture.fromCanvas(this.lightManager.fovMapCanvas)
+    this.fovMapSprite.texture = PIXI.Texture.fromCanvas(this.lightManager.fovSmoothCanvas)
+    this.fovMapSprite.texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR // soft view edges
     
 
     this.lightMapSprite = new PIXI.Sprite()
