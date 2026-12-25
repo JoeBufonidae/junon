@@ -71,6 +71,7 @@ Buildings.Atmospherics.Ventilator = require("./ventilator")
 Buildings.Atmospherics.OxygenGenerator = require("./oxygen_generator")
 Buildings.Atmospherics.OxygenTank = require("./oxygen_tank")
 Buildings.Atmospherics.SmallOxygenTank = require("./small_oxygen_tank")
+Buildings.Atmospherics.OxygenAnalyzer = require("./oxygen_analyzer")
 Buildings.Atmospherics.GasPipe = require("./gas_pipe")
 
 // furniture

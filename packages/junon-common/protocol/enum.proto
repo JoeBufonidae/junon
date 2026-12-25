@@ -288,6 +288,7 @@ enum BuildingType {
   FireAlarm = 294;
   Sprinkler = 295;
   ExtinguisherHolder = 296;
+  OxygenAnalyzer = 297;
 }
 
 enum TerrainType {

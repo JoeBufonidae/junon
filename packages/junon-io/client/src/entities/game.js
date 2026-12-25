@@ -241,6 +241,7 @@ class Game {
     this.sendMoneyMenu = new Menus.SendMoneyMenu(this, document.querySelector("#send_money_menu"))
     this.vendingMachineMenu = new Menus.VendingMachineMenu(this, document.querySelector("#vending_machine_menu"))
     this.atmMenu = new Menus.AtmMenu(this, document.querySelector("#atm_menu"))
+    this.oxygenAnalyzerMenu = new Menus.OxygenAnalyzerMenu(this, document.querySelector("#oxygen_analyzer_menu"))
     this.soilMenu = new Menus.SoilMenu(this, document.querySelector("#soil_menu"))
     this.slaveTradeMenu = new Menus.SlaveTradeMenu(this, document.querySelector("#slave_trade_menu"))
     this.stoveMenu = new Menus.StoveMenu(this, document.querySelector("#stove_menu"))
