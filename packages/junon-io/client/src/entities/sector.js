@@ -1537,7 +1537,7 @@ class Sector {
     if (source instanceof PIXI.Graphics || source instanceof PIXI.Text) return null
 
     const copy = source instanceof PIXI.Sprite ? new PIXI.Sprite(source.texture) : new PIXI.Container()
-    if (source.anchor) copy.anchor.copy(source.anchor)
+    if (source.anchor && copy.anchor) copy.anchor.copy(source.anchor)
     if (source.tint !== undefined) copy.tint = source.tint
     copy.position.copy(source.position)
     copy.scale.copy(source.scale)
@@ -1608,7 +1608,14 @@ class Sector {
     if (this.isFovMode()) {
       [].concat(data.mobs || [], data.players || [])
         .filter((item) => item.clientMustDelete)
-        .forEach((item) => this.fadeOutEntity(this.getEntity(item.id)))
+        .forEach((item) => {
+          // the fade is only cosmetic: it must never stop the removal below
+          try {
+            this.fadeOutEntity(this.getEntity(item.id))
+          } catch (e) {
+            console.error(e)
+          }
+        })
     }
 
     if (data.hasOwnProperty("terrains") || data.hasOwnerProperty("buildings")) {
