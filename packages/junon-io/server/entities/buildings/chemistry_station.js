@@ -11,7 +11,6 @@ class ChemistryStation extends BaseBuilding {
     super.onConstructionFinished()
 
     if (this.isPlacedByPlayerAction) {
-      this.getPlacer() && this.getPlacer().progressTutorial("main", 12)
     }
   }
 

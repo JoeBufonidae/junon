@@ -3365,11 +3365,9 @@ class Player extends BaseEntity {
     }
 
     if (inventoryItem && inventoryItem.isType("BloodBottle") && inventoryItem.count >= 1) {
-      this.progressTutorial("main", 13)
     }
 
     if (inventoryItem && inventoryItem.isType("BloodPack") && inventoryItem.count >= 1) {
-      this.progressTutorial("main", 14)
     }
 
     if (inventoryItem && inventoryItem.isType("Potato") && inventoryItem.count >= 1) {
@@ -3378,7 +3376,6 @@ class Player extends BaseEntity {
 
     if (inventoryItem && inventoryItem.isType("IronBar") ) {
       if (inventoryItem.count >= 15) {
-        this.progressTutorial("main", 3)
       }
 
       this.walkthroughManager.handle("craft_iron_bar")
@@ -3389,15 +3386,12 @@ class Player extends BaseEntity {
     }
 
     if (inventoryItem && inventoryItem.isType("PlantFiber") && inventoryItem.count >= 5) {
-      this.progressTutorial("main", 8)
     }
 
     if (inventoryItem && inventoryItem.isType("Cloth") && inventoryItem.count >= 2) {
-      this.progressTutorial("main", 9)
     }
 
     if (inventoryItem && inventoryItem.isType("Bed") && inventoryItem.count >= 1) {
-      this.progressTutorial("main", 10)
     }
   }
 
@@ -3807,6 +3801,76 @@ class Player extends BaseEntity {
     }
   }
 
+  // Q guide steps that are checked by looking at what the player has built or holds
+  checkGuide() {
+    if (this.game.timestamp % Constants.physicsTimeStep !== 0 || !this.tutorialIndex) return
+
+    const main = this.tutorialIndex.main
+    if (this.tutorialIndex.stamina === undefined) this.tutorialIndex.stamina = -1
+    if (main === 14 && this.tutorialIndex.stamina === -1 && this.stamina < 50) this.progressTutorial("stamina", -1)
+
+    const count = (type) => {
+      let total = 0
+      for (let i = 0; i < 64; i++) {
+        const item = this.inventory.get(i)
+        if (item && item.isType(type)) total += item.count
+      }
+      return total
+    }
+
+    const owned = (type) => {
+      const groups = [this.sector.structures, this.sector.armors, this.sector.platforms, this.sector.distributions, this.sector.units]
+      return groups.flatMap((group) => Object.values(group || {}))
+        .filter((building) => building.getTypeName() === type && building.isOwnedBy(this))
+    }
+
+    const linked = (network, role, type) => {
+      return !!network && Object.values(network[role]).some((hit) => hit.entity.getTypeName() === type)
+    }
+
+    const hasStoredSuit = () => owned("SuitStation").some((station) => station.isOxygenItem(station.get(0)))
+
+    const mainChecks = {
+      0: () => count("IronOre") > 0 || owned("Furnace").length > 0,
+      1: () => count("IronOre") >= 10 || count("IronBar") > 0 || owned("Furnace").length > 0,
+      7: () => owned("Ventilator").length > 0,
+      2: () => owned("Furnace").length > 0,
+      4: () => owned("OxygenGenerator").length > 0,
+      3: () => (count("IronBar") >= 15 && count("CopperBar") >= 5) || owned("OxygenGenerator").length > 0,
+      5: () => owned("LiquidTank").some((tank) => tank.getResourceStored("liquid") > 0),
+      6: () => owned("OxygenGenerator").some((generator) => linked(generator.getLiquidNetwork(), "storages", "LiquidTank")),
+      8: () => Object.values(this.sector.roomManager.rooms).some((room) => {
+        return room.isAirtightAndSealed() && Object.values(room.doors).some((hit) => {
+          return hit.entity.getTypeName() === "ManualAirlock" && hit.entity.isOwnedBy(this)
+        })
+      }),
+      9: () => owned("Ventilator").some((vent) => linked(vent.oxygenNetwork, "producers", "OxygenGenerator")),
+      10: () => owned("AirAlarm").length > 0,
+      11: hasStoredSuit,
+      12: () => owned("Lamp").concat(owned("WallLamp")).some((lamp) => lamp.isPowered) && owned("Core").length > 0,
+      13: () => !!this.getArmorEquip() && this.getArmorEquip().hasOxygen()
+    }
+
+    const staminaChecks = {
+      0: () => count("PlantFiber") >= 4 || count("Cloth") >= 2 || owned("Bed").length > 0,
+      1: () => count("Cloth") >= 2 || owned("Bed").length > 0,
+      2: hasStoredSuit
+    }
+
+    if (mainChecks[main] && mainChecks[main]()) this.progressTutorial("main", main)
+
+    const stamina = this.tutorialIndex.stamina
+    if (staminaChecks[stamina] && staminaChecks[stamina]()) this.progressTutorial("stamina", stamina)
+  }
+
+  // like the stamina guide: waits for the main guide's end message, then replaces it
+  startCorpseGuide() {
+    if (!this.tutorialIndex || this.tutorialIndex.corpse !== -1 || !(this.tutorialIndex.main >= 13)) return
+
+    this.progressTutorial("main", 13)
+    this.progressTutorial("corpse", -1)
+  }
+
   progressTutorial(name, index) {
     if (this.isDoingTutorial() && this.tutorialIndex[name] === index) {
       this.tutorialIndex[name] += 1
@@ -3914,6 +3978,7 @@ class Player extends BaseEntity {
     this.checkOxygenExposure()
     this.consumeOxygen()
     this.capStaminaToOxygen()
+    this.checkGuide()
     this.raiseBodyOxygenToSuit()
     this.consumeHunger()
     this.recoverMaxHealth()

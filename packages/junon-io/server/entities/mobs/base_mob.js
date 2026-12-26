@@ -987,9 +987,8 @@ this.setNameColor(data.nameColor)
     if (lastHitBy) {
       let player = lastHitBy.getPlayer()
       if (player) {
-        player.progressTutorial("corpse", -1)
+        if (typeof player.startCorpseGuide === "function") player.startCorpseGuide()
         if (this.getTypeName() === "Slime" || this.getTypeName() === "BioRaptor") {
-          player.progressTutorial("main", 13)
         }
       }
     }

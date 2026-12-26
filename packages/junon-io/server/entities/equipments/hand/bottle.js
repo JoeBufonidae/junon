@@ -118,7 +118,6 @@ class Bottle extends MeleeEquipment {
         }
 
         if (user.isPlayer()) {
-          user.progressTutorial("main", 5)
           user.walkthroughManager.handle("collect_water")
         }
       }

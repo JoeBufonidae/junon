@@ -633,7 +633,6 @@ class BaseBuilding extends BaseEntity {
 
   dismantle() {
     if (this.lastBreaker) {
-      this.lastBreaker.progressTutorial("main", 5)
       if (this.lastBreaker.isPlayer()) {
         this.lastBreaker.walkthroughManager.handle("dismantle")
 

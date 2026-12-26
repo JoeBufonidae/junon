@@ -718,30 +718,35 @@
     }
   },
   "Tutorial": {
-    "main": {
-      "0": "Grab Items from EscapePod (Right-Click)" ,
-      "1": "Mine 10 Iron Ores from Asteroid" ,
-      "2": "Craft Furnace (Press C to open craft menu)" ,
-      "3": "Smelt 15 Iron Bars",
-      "4": "Craft OxygenGenerator" ,
-      "5": "Collect Water with Bottle",
-      "6": "Refill Oxygen Generator with Water Bottle",
-      "7": "Interact OxygenGenerator to refill suit oxygen",
-      "8": "Gather 5 plant fibers",
-      "9": "Craft 2 cloth using furnace",
-      "10": "Craft Bed and sleep to restore stamina",
-      "11": "Craft TradingTable",
-      "12": "Craft ChemistryStation",
-      "13": "Collect Blood using bottle until full",
-      "14": "Craft BloodPack",
-      "15": "Craft SlaversTable"
-    },
-    "corpse": {
-      "0": "Craft ButcherTable",
-      "1": "Drag a Corpse (Press E)",
-      "2": "Harvest Corpse Meat using ButcherTable"
-    } 
+  "main": {
+    "0": "Wow that was bad. Thank goodness you landed alright. Quick, grab the items from the Escape Pod (right click).",
+    "1": "Mine 10 iron ore from an asteroid.",
+    "2": "Craft and place a Furnace (press C to open the craft menu).",
+    "3": "Sorry, I know you aren't used to this manual labor stuff. This is going to be your life for a while. Smelt 15 iron bars and 5 copper bars.",
+    "4": "If you don't do this stuff though, you will die and never be able to get off those rocks. Craft and place an Oxygen Generator.",
+    "5": "Craft and place a Liquid Tank, then fill it with water using a bottle.",
+    "6": "Connect the Liquid Tank to the Oxygen Generator with a Liquid Pipe.",
+    "7": "Interact with the Oxygen Generator to refill suit oxygen.",
+    "8": "Make an airtight room by closing it in with walls and a Manual Airlock.",
+    "9": "Place a Ventilator and connect it to the generator with a Gas Pipe. The ventilator will supply oxygen to a sealed room.",
+    "10": "Place an Air Alarm. It will notify you if your base loses oxygen.",
+    "11": "Place a Suit Station next to your Oxygen Generator. Interact with it to put your suit into the station.",
+    "12": "It's dark in here. Place your Core to start generating power. Place a Lamp or Wall Lamp and connect it to the Core with Wires.",
+    "13": "I've left some more messages for you, but the ship is going out of range. I don't think we will be able to get you. At least you now have a safe base of operations. Make sure to put your suit back on before you go back out into space. Good luck."
   },
+  "corpse": {
+    "0": "Place a Butcher Table.",
+    "1": "Drag a corpse (press E).",
+    "2": "Harvest corpse meat using the Butcher Table.",
+    "3": "Place a Stove and cook the meat."
+  },
+  "stamina": {
+    "0": "Gather 4 plant fibers.",
+    "1": "Craft 2 cloth using the furnace.",
+    "2": "Put your suit into your suit station. You can sleep with it on, but your stamina will recover much slower.",
+    "3": "Place a Bed and sleep to restore stamina."
+  }
+},
   "CategoryClassifiers": {
     "power_producer": "powerProduction",
     "power_storage": "powerCapacity",
@@ -6080,7 +6085,7 @@
         "gold": 250
       },
       "requirements": {
-        "IronBar": 15
+        "IronBar": 15, "CopperBar": 5
       },
       "primaryResource": "oxygen",
       "stats": {

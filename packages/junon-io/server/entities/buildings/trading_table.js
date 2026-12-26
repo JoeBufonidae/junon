@@ -10,7 +10,6 @@ class TradingTable extends BaseBuilding {
     if (this.isPlacedByPlayerAction) {
       this.game.eventManager.createTraderFor(this.owner, this)
 
-      this.getPlacer() && this.getPlacer().progressTutorial("main", 11)
     }
   }
 

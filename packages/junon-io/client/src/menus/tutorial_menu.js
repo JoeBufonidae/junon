@@ -42,6 +42,11 @@ class TutorialMenu extends BaseMenu {
     this.tutorialIndex[data.name] = data.tutorialIndex
     this.updateTutorialText(data.name)
 
+    // the stamina guide starts after the main one has closed, so show the panel again
+    if (data.name !== "main" && data.tutorialIndex >= 0 && data.tutorialIndex < this.getMaxTutorialSteps(data.name)) {
+      this.el.style.display = 'block'
+    }
+
     this.hideIfComplete()
   }
 

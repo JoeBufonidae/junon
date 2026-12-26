@@ -11,6 +11,7 @@ class Bed extends BaseBuilding {
     user.setPosition(this.getX(), this.getY())
     user.sleep()
     if (user.isPlayer()) {
+      user.progressTutorial("stamina", 3)
       user.walkthroughManager.handle("sleep")
     }
   }

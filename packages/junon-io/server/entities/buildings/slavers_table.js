@@ -10,7 +10,6 @@ class SlaversTable extends BaseBuilding {
     if (this.isPlacedByPlayerAction) {
       this.game.eventManager.createSlaveTraderFor(this.owner, this)
 
-      this.getPlacer() && this.getPlacer().progressTutorial("main", 15)
     }
   }
 

@@ -135,6 +135,7 @@ class Stove extends BaseBuilding {
       if (isSuccessful) {
         if (this.activeUser.isPlayer()) {
           this.activeUser.inventory.store(item)
+          this.activeUser.progressTutorial("corpse", 3)
 
           let data = { 
             foodType: Protocol.definition().BuildingType[item.type], 
