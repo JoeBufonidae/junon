@@ -3242,12 +3242,12 @@ class MatchmakerServer {
       let version = WorldSerializer.parseSaveFileVersion(buffer)
       let sectorData = WorldSerializer.parseSaveGame(buffer, version)
       let sourceGameMode = sectorData.metadata.gameMode
-      if (sourceGameMode === "survival") {
-        delete this.currentImports[sectorUid]
-        let data = { error: `Not allowed to import Survival sector save file` }
-        res.end(JSON.stringify(data))
-        return
-      }
+      // if (sourceGameMode === "survival") {
+      //   delete this.currentImports[sectorUid]
+      //   let data = { error: `Not allowed to import Survival sector save file` }
+      //   res.end(JSON.stringify(data))
+      //   return
+      // }
 
       if (sourceGameMode !== targetSector.gameMode) {
         delete this.currentImports[sectorUid]
