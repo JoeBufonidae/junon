@@ -85,8 +85,14 @@ class BaseSeed extends BaseBuilding {
     }
   }
 
+  // only soil gets darkened, never the ground or water underneath it
+  getSoil() {
+    let platform = this.getContainer().platformMap.get(this.getRow(), this.getCol())
+    return platform && platform.hasCategory("soil") ? platform : null
+  }
+
   onIsWateredChanged() {
-    let platform = this.getStandingPlatform()
+    let platform = this.getSoil()
     if (!platform) return
 
     if (this.isWatered) {
@@ -104,10 +110,10 @@ class BaseSeed extends BaseBuilding {
     // a seed held in a mob's hand was never planted: no container, no tile to restore
     if (this.isEquipment() || !this.getContainer()) return
 
-    let platform = this.getStandingPlatform()
+    let platform = this.getSoil()
     if (!platform) return
 
-    if(platform.constructor.name === "Soil") platform.applyTint(0xffffff)
+    platform.applyTint(0xffffff)
     platform.updateChunkSprite()
   }
 
