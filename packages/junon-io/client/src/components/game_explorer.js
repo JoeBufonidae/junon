@@ -648,6 +648,13 @@ class GameExplorer {
                `&sectorUid=${teamEntry.getSectorId()}` + 
                `&uid=${this.main.uid}`
 
+    // staging is password locked: its page adds the password to background requests,
+    // but not to a page navigation like this one, so add it here
+    if (env === "staging") {
+      let password = localStorage.getItem("junon_staging_password") || ""
+      path += `&sp=${encodeURIComponent(password)}`
+    }
+
     document.location.href = matchmakerUrl + path
   }
 

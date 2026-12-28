@@ -114,34 +114,72 @@ class Player extends BaseEntity {
   }
 
   initVisionLight() {
+    const size = this.getVisionLightTileCount() * this.getVisionLightTileResolution()
+
     this.visionLightCanvas = document.createElement("canvas")
     this.visionLightCanvas.className = "vision_light_canvas"
-    let radius = this.getPlayerVisionRadius()
-    let padding = 2
-    this.visionLightCanvas.width  = radius * 2 + padding * 2
-    this.visionLightCanvas.height = radius * 2 + padding * 2
-
-    // document.body.appendChild(this.visionLightCanvas)
+    this.visionLightCanvas.width  = size
+    this.visionLightCanvas.height = size
 
     this.visionLightSprite = new PIXI.Sprite()
     this.visionLightSprite.texture = PIXI.Texture.fromCanvas(this.visionLightCanvas)
-    this.visionLightSprite.position.x = this.getX()
-    this.visionLightSprite.position.y = this.getY()
-    this.visionLightSprite.anchor.set(0.5)
-    this.visionLightSprite.width  = radius * 2
-    this.visionLightSprite.height = radius * 2
+    this.visionLightSprite.width  = this.getVisionLightTileCount() * Constants.tileSize
+    this.visionLightSprite.height = this.getVisionLightTileCount() * Constants.tileSize
 
+    this.visionLightKey = null
     this.redrawVisionLight()
 
     this.getContainer().dynamicLightSprite.addChild(this.visionLightSprite)
 
-    // this.visionLight.beginFill(0xffffff)
-    // this.visionLight.drawCircle(0,0, 32 * 3)
-    // this.visionLight.endFill()
-    // this.visionLight.position.x = this.getX()
-    // this.visionLight.position.y = this.getY()
+    // doors and walls can change while the player stands still
+    this.visionLightInterval = setInterval(() => this.redrawVisionLight(), 250)
+  }
 
-    // this.getContainer().lightMapContainer.addChild(this.visionLight)
+  // the light reaches this many tiles each way, plus the player's own tile
+  getVisionLightTileCount() {
+    return (this.getPlayerVisionRadius() / Constants.tileSize) * 2 + 1
+  }
+
+  // canvas pixels per tile. kept low so stretching it gives soft shadow edges
+  getVisionLightTileResolution() {
+    return 6
+  }
+
+  // outline of the area the light can reach: follow rays out until they hit a
+  // wall, and let them sink a little way in so the wall face is lit
+  getVisionLightOutline(lightManager, x, y, radius) {
+    const tileSize = Constants.tileSize
+    const rayCount = 240
+    const step = 4
+    const wallDepth = tileSize * 0.4
+    const isBlocked = {}
+    const points = []
+
+    for (let i = 0; i < rayCount; i++) {
+      const angle = (i / rayCount) * Math.PI * 2
+      const dx = Math.cos(angle)
+      const dy = Math.sin(angle)
+      let distance = 0
+
+      while (distance < radius) {
+        const row = Math.floor((y + dy * distance) / tileSize)
+        const col = Math.floor((x + dx * distance) / tileSize)
+        const key = row + "-" + col
+        if (isBlocked[key] === undefined) {
+          const tile = !lightManager.isOutOfBounds(row, col) && lightManager.getLightTile(row, col)
+          isBlocked[key] = !!(tile && tile.entity && tile.entity.isLightBlocker())
+        }
+        if (isBlocked[key]) {
+          distance += wallDepth
+          break
+        }
+        distance += step
+      }
+
+      points.push({ x: x + dx * distance, y: y + dy * distance })
+    }
+
+    return points
   }
 
   getPlayerVisionColor() {
@@ -161,23 +199,70 @@ class Player extends BaseEntity {
     return armorColorRgb
   }
 
+  // round light that fades out. your own is a plain circle. other players'
+  // lights are cut off where walls block them
   redrawVisionLight() {
-    let radius = this.getPlayerVisionRadius()
-    let padding = 2
+    if (!this.visionLightSprite) return
+    if (!this.visionLightSprite.transform) { // destroyed along with the sector
+      clearInterval(this.visionLightInterval)
+      return
+    }
 
-    let playerVisionColor = this.getPlayerVisionColor()
-    let visonRgbString = [playerVisionColor.r, playerVisionColor.g, playerVisionColor.b, playerVisionColor.a].join(",")
+    const tileSize = Constants.tileSize
+    const resolution = this.getVisionLightTileResolution()
+    const radius = this.getPlayerVisionRadius()
+    const color = this.getPlayerVisionColor()
+    const isMe = this.isMe()
+    // other players move in small steps so their shadows aren't redrawn every frame
+    const x = isMe ? this.getX() : Math.round(this.getX() / 4) * 4
+    const y = isMe ? this.getY() : Math.round(this.getY() / 4) * 4
+    const range = radius / tileSize
+    // your own light stays centered on you. others line up with the tile grid
+    const left = isMe ? x - (range + 0.5) * tileSize : (Math.floor(x / tileSize) - range) * tileSize
+    const top = isMe ? y - (range + 0.5) * tileSize : (Math.floor(y / tileSize) - range) * tileSize
+    const minCol = left / tileSize
+    const minRow = top / tileSize
 
-    // reset canvas first
-    let ctx = this.visionLightCanvas.getContext("2d")
+    this.visionLightSprite.position.set(left, top)
+
+    let outline = null
+    const lightManager = this.getContainer().lightManager
+    if (!isMe && color.a > 0 && lightManager) {
+      outline = this.getVisionLightOutline(lightManager, x, y, radius)
+    }
+
+    // skip the redraw when nothing changed
+    // your own circle looks the same wherever you stand
+    const key = [isMe || x, isMe || y, color.r, color.g, color.b, color.a,
+      outline && outline.map((point) => Math.round(point.x) + ":" + Math.round(point.y)).join()].join()
+    if (key === this.visionLightKey) return
+    this.visionLightKey = key
+
+    const ctx = this.visionLightCanvas.getContext("2d")
+    ctx.globalCompositeOperation = "source-over"
     ctx.clearRect(0, 0, this.visionLightCanvas.width, this.visionLightCanvas.height)
 
-    // apply radial gradient
-    let gradient = ctx.createRadialGradient(radius + padding, radius + padding , radius/4, radius + padding, radius + padding, radius)
-    gradient.addColorStop(0, "rgba(" + visonRgbString + ")")
-    gradient.addColorStop(1, "rgba(255, 255, 255, 0.000)")
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, this.visionLightCanvas.width, this.visionLightCanvas.height)
+    if (color.a > 0) {
+      const centerX = (x / tileSize - minCol) * resolution
+      const centerY = (y / tileSize - minRow) * resolution
+      const lightRadius = range * resolution
+      const gradient = ctx.createRadialGradient(centerX, centerY, lightRadius / 4, centerX, centerY, lightRadius)
+      gradient.addColorStop(0, "rgba(" + [color.r, color.g, color.b, color.a].join(",") + ")")
+      gradient.addColorStop(1, "rgba(255, 255, 255, 0.000)")
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, this.visionLightCanvas.width, this.visionLightCanvas.height)
+
+      if (outline) {
+        ctx.globalCompositeOperation = "destination-in" // keep only what the light reaches
+        ctx.beginPath()
+        outline.forEach((point) => {
+          ctx.lineTo((point.x / tileSize - minCol) * resolution, (point.y / tileSize - minRow) * resolution)
+        })
+        ctx.closePath()
+        ctx.fillStyle = "#000000"
+        ctx.fill()
+      }
+    }
 
     this.visionLightSprite.texture.update()
   }
@@ -927,6 +1012,8 @@ class Player extends BaseEntity {
   setAngleInterpolated(angle) {
     this.angle = angle
     this.instructToRotate(this.getRadAngle())
+    // cooking, piloting etc. turn you without the mouse; the view cone has to follow
+    this.refreshFovForTurn()
   }
 
   onLevelIncreased() {
@@ -1329,12 +1416,9 @@ class Player extends BaseEntity {
 
   redrawVisionLightSprite() {
     if (this.visionLightSprite) {
-      // adjust position
-      this.visionLightSprite.position.x = this.getX()
-      this.visionLightSprite.position.y = this.getY()
+      this.redrawVisionLight()
       if (this.game.sector.progressCircleCompleteTimestamp) this.game.sector.positionProgressCircle()
 
-      // apply occlusion (walls block light)
     }
   }
 
@@ -1520,6 +1604,7 @@ class Player extends BaseEntity {
     }
 
     if (this.visionLightSprite){
+      clearInterval(this.visionLightInterval)
       this.visionLightSprite.destroy()
       this.visionLightCanvas.remove()
     }

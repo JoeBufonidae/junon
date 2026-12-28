@@ -1323,17 +1323,34 @@ class Game {
     this.app.stage.addChild(this.hudAlertContainer)
     document.querySelector(".hud_alert_container").style.display = 'block'
 
-    let alpha = { alpha: this.hudAlertContainer.alpha }
+    // always start from nothing and fade up. picking up where the last alarm
+    // stopped could leave nothing to fade between, so it never flashed again
+    let alpha = { alpha: 0 }
+    const textBox = document.querySelector(".hud_alert_container")
+    this.hudAlertContainer.alpha = 0
+    textBox.style.opacity = 0
 
-    this.hudAlertTween = new TWEEN.Tween(alpha)
-      .to({ alpha: 0.1 }, 800)
+    const onUpdate = () => {
+      this.hudAlertContainer.alpha = alpha.alpha
+      // the text box fades in with the first fade, then stays solid while the tint pulses
+      textBox.style.opacity = Math.min(1, alpha.alpha * 10)
+    }
+
+    const pulse = new TWEEN.Tween(alpha)
+      .to({ alpha: 0.2 }, 500)
       .easing(TWEEN.Easing.Quadratic.Out)
-      .onUpdate(() => {
-        this.hudAlertContainer.alpha = alpha.alpha
-        document.querySelector(".hud_alert_container").style.opacity = 0.1 + alpha.alpha
-      })
+      .onUpdate(onUpdate)
       .yoyo(true)
       .repeat(Infinity)
+
+    // one fade up (same speed as the pulse) to the low point of the pulse, then pulse from there
+    this.hudAlertTween = new TWEEN.Tween(alpha)
+      .to({ alpha: 0.1 }, 500)
+      .easing(TWEEN.Easing.Quadratic.Out)
+      .onUpdate(onUpdate)
+      .onComplete(() => {
+        this.hudAlertTween = pulse.start()
+      })
 
     this.hudAlertTween.start()
   }
@@ -1351,7 +1368,7 @@ class Game {
   createHudAlert() {
     this.hudAlertContainer = new PIXI.Sprite(PIXI.utils.TextureCache["white.png"])
     this.hudAlertContainer.name = "HudAlertContainer"
-    this.hudAlertContainer.alpha = 0.4
+    this.hudAlertContainer.alpha = 0.2
     this.hudAlertContainer.tint = 0xff0000
     this.hudAlertContainer.width = window.innerWidth
     this.hudAlertContainer.height = window.innerHeight
@@ -1601,6 +1618,7 @@ class Game {
     SocketUtil.on("TeamUpdated", this.onTeamUpdated.bind(this))
     SocketUtil.on("RoleUpdated", this.onRoleUpdated.bind(this))
     SocketUtil.on("MapPositions", this.onMapPositions.bind(this))
+    SocketUtil.on("PlayerGlows", this.onPlayerGlows.bind(this))
     SocketUtil.on("TeamRequest", this.onTeamRequest.bind(this))
     SocketUtil.on("TeamInvitation", this.onTeamInvitation.bind(this))
     SocketUtil.on("FlowField", this.onFlowField.bind(this))
@@ -2498,6 +2516,10 @@ class Game {
 
   onMapPositions(data) {
     this.mapMenu.syncWithServer(data)
+  }
+
+  onPlayerGlows(data) {
+    if (this.sector) this.sector.syncPlayerGlows(data.glows || [])
   }
 
   onFlowField(data) {
@@ -3960,7 +3982,11 @@ arrow.style.setProperty('--arrow-color',realColor)
   }
 
   renderInventorySlot(inventorySlot, data) {
-    inventorySlot.querySelector("img").src = this.getImageSrcForItemType(data.type)
+    // only swap the picture when the item changes. assigning the same src again
+    // reloads it, which makes the icon flicker (a drill updates on every hit)
+    const img = inventorySlot.querySelector("img")
+    const imageSrc = this.getImageSrcForItemType(data.type)
+    if (img.getAttribute("src") !== imageSrc) img.src = imageSrc
     if (data.id) {
       inventorySlot.dataset.id = data.id
     }

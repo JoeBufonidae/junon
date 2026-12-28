@@ -13,7 +13,8 @@ class BadWordsFilter {
   }
 
   static initDictionary() {
-    this.dictionary = {}
+    // no prototype, or words like "constructor" count as listed
+    this.dictionary = Object.create(null)
 
     let badWordsText = fs.readFileSync(path.resolve(__dirname, "bad_words.txt"), 'utf8')
     badWordsText.split("\n").forEach((word) => {

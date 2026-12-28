@@ -7983,7 +7983,7 @@ html[lang='ja'] .sidebar_text li {
     background-color: #7c2521;
     border: solid 2px white;
     color: white;
-    opacity: 0.5;
+    z-index: 10;
 }
 
 .hud_alert_title {
@@ -7991,7 +7991,6 @@ html[lang='ja'] .sidebar_text li {
     background-color: white;
     margin: 10px 0;
     padding: 5px 15px;
-    opacity: 0.8;
 }
 
 .hud_alert_subtitle {

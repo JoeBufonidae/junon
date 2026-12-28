@@ -287,12 +287,12 @@ class Player extends BaseEntity {
 
   async queryBalance() {
     if (!this.isLoggedIn()) return
-    if (!this.game.isMiniGame()) return
+    if (this.game.isMiniGame()) return
 
     let user = await User.findOne({ where: { uid: this.uid } })
     if (!user) return
 
-    let accountBalance = user.gold || 0
+    let accountBalance = user[this.getAccountColumn()] || 0
     this.getSocketUtil().emit(this.socket, "AccountBalance", { balance: accountBalance })
   }
 
@@ -859,13 +859,20 @@ class Player extends BaseEntity {
     return this.isMember()
   }
 
+  // hardcore worlds keep their own ATM balance
+  getAccountColumn() {
+    return this.game.isHardcore() ? "hardcoreGold" : "gold"
+  }
+
   async withdrawAccount(gold) {
     if (this.game.isMiniGame()) return
+    if (!(gold > 0)) return // a negative amount would create money
 
     let user = await User.findOne({ where: { uid: this.uid } })
     if (!user) return
 
-    let currentBalance = user.gold || 0
+    const column = this.getAccountColumn()
+    let currentBalance = user[column] || 0
     if (gold > currentBalance) {
       this.showError("Not enough Gold", { isWarning: true })
       return
@@ -875,8 +882,8 @@ class Player extends BaseEntity {
 
     this.lockGold = true
 
-    let newBalance = user.gold - gold
-    await user.update({ gold: newBalance })
+    let newBalance = currentBalance - gold
+    await user.update({ [column]: newBalance })
     this.increaseGold(gold)
 
     this.lockGold = false
@@ -890,11 +897,13 @@ class Player extends BaseEntity {
 
   async depositAccount(gold) {
     if (this.game.isMiniGame()) return
+    if (!(gold > 0)) return
 
     let user = await User.findOne({ where: { uid: this.uid } })
     if (!user) return
 
-    let currentBalance = user.gold || 0
+    const column = this.getAccountColumn()
+    let currentBalance = user[column] || 0
     if (gold > this.gold) {
       this.showError("Not enough Gold", { isWarning: true })
       return
@@ -904,8 +913,8 @@ class Player extends BaseEntity {
 
     this.lockGold = true
 
-    let newBalance = user.gold + gold
-    await user.update({ gold: newBalance })
+    let newBalance = currentBalance + gold
+    await user.update({ [column]: newBalance })
     this.reduceGold(gold)
 
     this.lockGold = false
@@ -2694,53 +2703,119 @@ class Player extends BaseEntity {
     this.determineVisibleMobs()
   }
 
+  // in fov worlds the client isn't told about players out of view, so their
+  // suit lights are sent on their own to still show where they reach into view
+  // tiles the suit light reaches. walls, closed doors etc. stop it
+  getSuitLitTiles(radius) {
+    const key = [this.game.timestamp, this.getX(), this.getY()].join(",")
+    if (this.suitLitKey !== key) {
+      const source = {
+        getX: () => this.getX(),
+        getY: () => this.getY(),
+        getMaxViewDistance: () => radius
+      }
+      this.suitLitKey = key
+      this.suitLitTiles = this.sector.fovManager.calculateFov(source)
+    }
+
+    return this.suitLitTiles
+  }
+
+  // light from space suits whose wearer is out of view. only the lit tiles this
+  // player can already see are sent (no ids or positions), so a modified client
+  // learns nothing more than what is drawn on screen
+  getHiddenGlows() {
+    if (!this.sector || !this.sector.isFovMode() || this.shouldSkipFov() || this.ship) return []
+
+    const tileSize = Constants.tileSize
+    const lightRadius = tileSize * 11
+    const reach = this.getMaxViewDistance() + lightRadius
+    const tilesByColor = {}
+
+    for (let id in this.sector.players) {
+      let player = this.sector.players[id]
+      if (player === this || this.visiblePlayers[id]) continue
+      if (player.ship || player.health <= 0 || player.isInvisible()) continue
+      if (Math.abs(player.getX() - this.getX()) > reach || Math.abs(player.getY() - this.getY()) > reach) continue
+
+      let armor = player.getArmorEquipment()
+      let constants = armor && armor.getConstants()
+      if (!constants || !constants.lightColor || !constants.brightness) continue
+
+      const tiles = tilesByColor[constants.lightColor] = tilesByColor[constants.lightColor] || {}
+      const row = Math.floor(player.getY() / tileSize)
+      const col = Math.floor(player.getX() / tileSize)
+      const litTiles = player.getSuitLitTiles(lightRadius)
+
+      for (let tileKey in litTiles) {
+        if (!this.fovTileHits[tileKey]) continue
+
+        // full strength near the suit, fading to nothing at the edge
+        const r = litTiles[tileKey].row
+        const c = litTiles[tileKey].col
+        const distance = Math.hypot(r - row, c - col) * tileSize
+        const fade = Math.min(1, (lightRadius - distance) / (lightRadius * 0.75))
+        const alpha = Math.round(fade * constants.brightness * 255)
+        if (alpha <= 0) continue
+
+        const key = r * 1024 + c
+        tiles[key] = Math.max(tiles[key] || 0, Math.min(255, alpha))
+      }
+    }
+
+    const glows = []
+    for (let color in tilesByColor) {
+      const tiles = Object.keys(tilesByColor[color]).map((key) => Number(key) * 256 + tilesByColor[color][key])
+      if (tiles.length > 0) glows.push({ color: color, tiles: tiles })
+    }
+
+    return glows
+  }
+
+  sendHiddenGlows() {
+    const glows = this.getHiddenGlows()
+    const signature = glows.map((glow) => glow.color + ":" + glow.tiles.join(",")).join("|")
+    if (signature === (this.lastGlowSignature || "")) return
+
+    this.lastGlowSignature = signature
+    this.getSocketUtil().emit(this.getSocket(), "PlayerGlows", { glows: glows })
+  }
+
   hasSameViewDistance(player, otherPlayer) {
     return player.getMaxViewDistance() === otherPlayer.getMaxViewDistance() &&
       player.hasFovImmunity() === otherPlayer.hasFovImmunity()
   }
 
+  // each player only sees what is inside their own view cone, so "i see you"
+  // and "you see me" have to be worked out separately
   determineVisiblePlayers() {
     let prevVisiblePlayers = this.visiblePlayers
-
     let visiblePlayers = this.getVisiblePlayers()
 
-    // visible before. hidden now.
+    // who i see
     for (let id in prevVisiblePlayers) {
-      let player = prevVisiblePlayers[id]
-      if (this.hasSameViewDistance(this, player)) {
-        if (!visiblePlayers[id]) {
-          this.removeVisiblePlayer(player)
-          player.removeVisiblePlayer(this)
-        }
-      } else {
-        if (!visiblePlayers[id]) {
-          let player = prevVisiblePlayers[id]
-          this.removeVisiblePlayer(player)
-        }
-
-        if (!player.calculateEntityVisible(this) && player.visiblePlayers[this.id]) {
-          player.removeVisiblePlayer(this)
-        }
-
-      }
+      if (!visiblePlayers[id]) this.removeVisiblePlayer(prevVisiblePlayers[id])
     }
 
-    // hidden before. visible now.
     for (let id in visiblePlayers) {
-      let player = visiblePlayers[id]
-      if (this.hasSameViewDistance(this, player)) {
-        if (!prevVisiblePlayers[id]) {
-          this.addVisiblePlayer(player)
-          player.addVisiblePlayer(this)
-        }
-      } else {
-        if (!prevVisiblePlayers[id]) {
-          this.addVisiblePlayer(player)
-        }
+      if (!this.visiblePlayers[id]) this.addVisiblePlayer(visiblePlayers[id])
+    }
 
-        if (player.calculateEntityVisible(this) && !player.visiblePlayers[this.id]) {
-          player.addVisiblePlayer(this)
-        }
+    // who sees me, now that i have moved
+    for (let id in this.game.players) {
+      let player = this.game.players[id]
+      if (player === this) continue
+
+      // players with no view cone of their own (ghosts) mirror what i see
+      const isSeen = player.shouldSkipFov() && !player.hasFovImmunity()
+        ? !!visiblePlayers[player.getId()]
+        : !!player.calculateEntityVisible(this)
+      const wasSeen = !!player.visiblePlayers[this.getId()]
+
+      if (isSeen && !wasSeen) {
+        player.addVisiblePlayer(this)
+      } else if (!isSeen && wasSeen) {
+        player.removeVisiblePlayer(this)
       }
     }
   }
@@ -5029,12 +5104,13 @@ class Player extends BaseEntity {
       }
     }
 
-    if (this.game.isHardcore()) {
-      let notAllowedList = ["Atm"]
-      if (notAllowedList.indexOf(buildingKlass.name) !== -1) {
-        return false
-      }
-    }
+    // ATMs are allowed in hardcore again (separate account balance)
+    // if (this.game.isHardcore()) {
+    //   let notAllowedList = ["Atm"]
+    //   if (notAllowedList.indexOf(buildingKlass.name) !== -1) {
+    //     return false
+    //   }
+    // }
 
     return true
   }

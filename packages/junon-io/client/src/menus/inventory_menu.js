@@ -119,7 +119,8 @@ class InventoryMenu extends BaseMenu {
     // we use document since we are updating both inventory + quickInventory
 
     const prevInventorySlot = document.querySelector(".player_inventory_slot[data-id='" + data.id  + "']")
-    if (prevInventorySlot) {
+    // only clear it if the item moved. clearing and redrawing the same slot flickers
+    if (prevInventorySlot && prevInventorySlot.dataset.index !== String(data.index)) {
       this.getPlayer().inventory[prevInventorySlot.dataset.index] = null
       this.game.resetInventorySlot(prevInventorySlot)
     }

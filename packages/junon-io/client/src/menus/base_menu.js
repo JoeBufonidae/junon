@@ -142,7 +142,8 @@ class BaseMenu {
       this.game.resetInventorySlot(inventorySlot)
     } else {
       const prevInventorySlot = this.el.querySelector(".storage_player_inventory .inventory_slot[data-id='" + inventory.id  + "']") 
-      if (prevInventorySlot) {
+      // only clear it if the item moved. clearing and redrawing the same slot flickers
+      if (prevInventorySlot && prevInventorySlot.dataset.index !== String(inventory.index)) {
         this.game.resetInventorySlot(prevInventorySlot)
       }
 
@@ -455,7 +456,8 @@ class BaseMenu {
       if (notAllowedList.indexOf(type) !== -1) {
         return false
       }
-    } else if (this.game.isHardcore() || this.game.isPeaceful()) {
+    // } else if (this.game.isHardcore() || this.game.isPeaceful()) {
+    } else if (this.game.isPeaceful()) {
       let notAllowedList = ["Atm"]
       notAllowedList = notAllowedList.map((name) => {
         return Protocol.definition().BuildingType[name]

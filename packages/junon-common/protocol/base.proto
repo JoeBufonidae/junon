@@ -183,6 +183,7 @@ message MessageWrapper {
      ClaimColony ClaimColony = 190;
      ColonyClaimed ColonyClaimed = 191;
     AlarmAlert AlarmAlert = 192;
+    PlayerGlows PlayerGlows = 193;
   }
 }
 
@@ -699,6 +700,15 @@ message MapPosition {
 
 message MapPositions {
   repeated MapPosition positions = 1;
+}
+
+message PlayerGlow {
+  string color = 1;
+  repeated uint32 tiles = 2; // row * 1024 * 256 + col * 256 + alpha (0-255)
+}
+
+message PlayerGlows {
+  repeated PlayerGlow glows = 1;
 }
 
 message TeamMember {

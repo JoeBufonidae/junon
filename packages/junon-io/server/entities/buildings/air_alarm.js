@@ -5,6 +5,7 @@ const BaseBuilding = require("./base_building")
 class AirAlarm extends BaseBuilding {
 
   onConstructionFinished() {
+    this.builtAt = this.game.timestamp // before super, which can already check the air
     super.onConstructionFinished()
     if (!this.sector.alarmBuildings) this.sector.alarmBuildings = new Set()
     this.sector.alarmBuildings.add(this)
@@ -26,6 +27,15 @@ class AirAlarm extends BaseBuilding {
   }
 
   checkAir() {
+    // while a world is loading, rooms have no air until their oxygen is hooked
+    // back up, so stay off (light and warning) for the first few seconds
+    const isSettling = this.builtAt === undefined ||
+      this.game.timestamp - this.builtAt < Constants.physicsTimeStep * 3
+    if (isSettling) {
+      this.setOpen(false)
+      return
+    }
+
     if (!this.room) {
       this.setOpen(true)
       return
@@ -46,6 +56,7 @@ class AirAlarm extends BaseBuilding {
   }
 
   getAlertLevel() {
+    this.checkAir() // don't rely on an old reading
     return this.isOpen ? 1 : 0
   }
 

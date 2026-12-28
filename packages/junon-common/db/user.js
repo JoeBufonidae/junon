@@ -69,6 +69,8 @@ User.init({
   },
   username: Sequelize.STRING,
   gold: Sequelize.INTEGER,
+  // ATM balance used in hardcore worlds, kept apart from gold
+  hardcoreGold: { type: Sequelize.INTEGER, allowNull: false, defaultValue: 0 },
   currentSectorUid: {
     type: Sequelize.STRING,
     references: {

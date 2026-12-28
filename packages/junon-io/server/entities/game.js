@@ -443,7 +443,8 @@ class Game {
   }
 
   isATMDisabled() {
-    return this.isHardcore() || this.isPeaceful()
+    // return this.isHardcore() || this.isPeaceful()
+    return this.isPeaceful() // hardcore has its own account balance now
   }
 
   getId() {
@@ -1571,6 +1572,13 @@ async setGameMode(gameMode) {
     this.runTimers()
 
     this.broadcastTeamPositions()
+    this.sendPlayerGlows()
+  }
+
+  sendPlayerGlows() {
+    for (let id in this.sector.players) {
+      this.sector.players[id].sendHiddenGlows()
+    }
   }
 
   getObjectPoolInstance() {

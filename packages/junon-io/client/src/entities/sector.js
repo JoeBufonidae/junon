@@ -5,6 +5,7 @@ const ClientContainer = require("./client_container")
 const Protocol = require("./../../../common/util/protocol")
 const Helper = require("./../../../common/helper")
 const Player = require("./player")
+const tinycolor = require("tinycolor2")
 const Backgrounds = require("./backgrounds/index")
 const ClientHelper = require("./../util/client_helper")
 const StarmapLocation = require("./starmap_location")
@@ -1283,6 +1284,58 @@ class Sector {
 
   isFovMode() {
     return this.settings.isFovMode
+  }
+
+  // suit lights of players outside your view. the view mask trims them to what you can see
+  // glows from players out of view. each tile is one pixel on a small canvas that
+  // is stretched over the world, which smooths it into a soft light
+  syncPlayerGlows(glows) {
+    if (!this.dynamicLightSprite) return
+
+    this.removePlayerGlows()
+
+    const tiles = []
+    glows.forEach((glow) => {
+      const color = tinycolor(glow.color).toRgb()
+      glow.tiles.forEach((value) => {
+        const key = Math.floor(value / 256)
+        tiles.push({ row: Math.floor(key / 1024), col: key % 1024, alpha: (value % 256) / 255, color: color })
+      })
+    })
+    if (tiles.length === 0) return
+
+    const rows = tiles.map((tile) => tile.row)
+    const cols = tiles.map((tile) => tile.col)
+    const minRow = Math.min(...rows) - 1
+    const minCol = Math.min(...cols) - 1
+
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.max(...cols) - minCol + 2
+    canvas.height = Math.max(...rows) - minRow + 2
+
+    const ctx = canvas.getContext("2d")
+    ctx.globalCompositeOperation = "lighter" // different colored glows mix
+    tiles.forEach((tile) => {
+      ctx.fillStyle = "rgba(" + [tile.color.r, tile.color.g, tile.color.b, tile.alpha].join(",") + ")"
+      ctx.fillRect(tile.col - minCol, tile.row - minRow, 1, 1)
+    })
+
+    const texture = PIXI.Texture.fromCanvas(canvas)
+    texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR
+
+    this.playerGlowSprite = new PIXI.Sprite(texture)
+    this.playerGlowSprite.position.set(minCol * Constants.tileSize, minRow * Constants.tileSize)
+    this.playerGlowSprite.width = canvas.width * Constants.tileSize
+    this.playerGlowSprite.height = canvas.height * Constants.tileSize
+    this.dynamicLightSprite.addChild(this.playerGlowSprite)
+  }
+
+  removePlayerGlows() {
+    if (!this.playerGlowSprite) return
+
+    this.dynamicLightSprite.removeChild(this.playerGlowSprite)
+    this.playerGlowSprite.destroy({ texture: true, baseTexture: true })
+    this.playerGlowSprite = null
   }
 
   applyFovMaskToLight() {
