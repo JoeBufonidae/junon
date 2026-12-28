@@ -4,13 +4,7 @@ const Protocol = require("./../../../../common/util/protocol")
 class OxygenAnalyzer extends BaseBuilding {
 
   getSpritePath() {
-    return "television.png"
-  }
-
-  getBuildingSprite() {
-    const sprite = super.getBuildingSprite()
-    sprite.tint = 0x5aa8ff // blue, to tell it apart from the TV
-    return sprite
+    return "oxygen_analyzer.png"
   }
 
   openMenu() {

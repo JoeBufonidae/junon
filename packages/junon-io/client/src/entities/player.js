@@ -1730,7 +1730,7 @@ class Player extends BaseEntity {
       colorPicker.colorIndex = colorPicker.wallColorIndex
     } else if (buildingType === Protocol.definition().BuildingType.ArmoredWindow) {
       colorPicker.colorIndex = colorPicker.wallColorIndex
-    } else if (buildingType === Protocol.definition().BuildingType.ExtinguisherHolder) {
+    } else if (buildingType === Protocol.definition().BuildingType.ItemHolder) {
       colorPicker.colorIndex = colorPicker.wallColorIndex
     }
 

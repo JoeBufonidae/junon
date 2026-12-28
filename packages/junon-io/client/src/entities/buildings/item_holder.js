@@ -1,14 +1,14 @@
 const BaseBuilding = require("./base_building")
 const Protocol = require("./../../../../common/util/protocol")
 
-class ExtinguisherHolder extends BaseBuilding {
+class ItemHolder extends BaseBuilding {
 
   getType() {
-    return Protocol.definition().BuildingType.ExtinguisherHolder
+    return Protocol.definition().BuildingType.ItemHolder
   }
 
   getConstantsTable() {
-    return "Buildings.ExtinguisherHolder"
+    return "Buildings.ItemHolder"
   }
 
   getSpritePath() {
@@ -18,26 +18,15 @@ class ExtinguisherHolder extends BaseBuilding {
   getBuildingSprite() {
     const sprite = new PIXI.Container()
 
-    const plate = new PIXI.Sprite(PIXI.utils.TextureCache["white.png"])
-    plate.anchor.set(0.5)
-    plate.width = 26
-    plate.height = 26
-    this.baseSprite = plate
+    this.baseSprite = new PIXI.Sprite(PIXI.utils.TextureCache[this.getSpritePath()])
+    this.baseSprite.anchor.set(0.5)
     this.setColorIndex(this.colorIndex)
 
-    this.itemSprite = new PIXI.Sprite(PIXI.utils.TextureCache["fire_extinguisher.png"])
+    this.itemSprite = new PIXI.Sprite(PIXI.Texture.EMPTY)
     this.itemSprite.anchor.set(0.5)
-    this.itemSprite.scale.set(Math.min(1, 28 / Math.max(this.itemSprite.texture.width, this.itemSprite.texture.height)))
     this.itemSprite.visible = !!this.isOpen
 
-    const border = new PIXI.Sprite(PIXI.utils.TextureCache["white.png"])
-    border.anchor.set(0.5)
-    border.width = 30
-    border.height = 30
-    border.tint = 0x000000
-
-    sprite.addChild(border)
-    sprite.addChild(plate)
+    sprite.addChild(this.baseSprite)
     sprite.addChild(this.itemSprite)
     this.showStoredItem()
     return sprite
@@ -48,7 +37,7 @@ class ExtinguisherHolder extends BaseBuilding {
     if (!this.baseSprite) return
 
     if (!colorIndex) {
-      this.baseSprite.tint = 0x8b1e1e
+      this.baseSprite.tint = 0xffffff // the sprite as drawn
     } else if (this.game.colors[colorIndex]) {
       this.baseSprite.tint = this.game.colors[colorIndex].value
     } else {
@@ -81,4 +70,4 @@ class ExtinguisherHolder extends BaseBuilding {
   }
 }
 
-module.exports = ExtinguisherHolder
+module.exports = ItemHolder

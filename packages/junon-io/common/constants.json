@@ -6181,7 +6181,7 @@
       },
       "description": "Stores small amount of oxygen. Connect via gas pipes"
     },
-    "ExtinguisherHolder": {
+    "ItemHolder": {
       "width": 32, "height": 32,
       "isInteractable": true, "showInteractTooltip": true,
       "storageCount": 1,

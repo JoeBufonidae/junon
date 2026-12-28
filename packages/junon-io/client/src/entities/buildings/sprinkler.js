@@ -11,10 +11,8 @@ class Sprinkler extends Shower {
     return "Buildings.Sprinkler"
   }
 
-  getBuildingSprite() {
-    const sprite = super.getBuildingSprite()
-    sprite.tint = 0x5aa9ff
-    return sprite
+  getSpritePath() {
+    return "sprinkler.png"
   }
 }
 

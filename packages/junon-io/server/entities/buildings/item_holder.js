@@ -2,7 +2,7 @@ const Constants = require('../../../common/constants.json')
 const Protocol = require('../../../common/util/protocol')
 const BaseBuilding = require("./base_building")
 
-class ExtinguisherHolder extends BaseBuilding {
+class ItemHolder extends BaseBuilding {
 
   hasCustomColors() {
     return true
@@ -86,12 +86,12 @@ class ExtinguisherHolder extends BaseBuilding {
   }
 
   getConstantsTable() {
-    return "Buildings.ExtinguisherHolder"
+    return "Buildings.ItemHolder"
   }
 
   getType() {
-    return Protocol.definition().BuildingType.ExtinguisherHolder
+    return Protocol.definition().BuildingType.ItemHolder
   }
 }
 
-module.exports = ExtinguisherHolder
+module.exports = ItemHolder

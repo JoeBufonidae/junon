@@ -11,15 +11,32 @@ class FireAlarm extends AirAlarm {
     return "Buildings.FireAlarm"
   }
 
+  getSpritePath() {
+    return "fire_alarm.png"
+  }
+
   getAlertTint() {
     return 0xeb2215 // red
   }
 
   getBuildingSprite() {
-    const sprite = super.getBuildingSprite()
-    this.baseSprite.tint = 0xff8c42
+    const sprite = new PIXI.Container()
+
+    this.baseSprite = new PIXI.Sprite(PIXI.utils.TextureCache["fire_alarm.png"])
+    this.baseSprite.anchor.set(0.5)
+
+    // the small light sits over the green square drawn on the alarm
+    this.lcdSprite = new PIXI.Sprite(PIXI.utils.TextureCache["fire_alarm_light.png"])
+    this.lcdSprite.anchor.set(0.5)
+    this.lcdSprite.position.x = 8
+    this.lcdSprite.tint = this.isOpen ? this.getAlertTint() : 0x07b24c // green
+
+    sprite.addChild(this.baseSprite)
+    sprite.addChild(this.lcdSprite)
+
     return sprite
   }
+
 }
 
 module.exports = FireAlarm

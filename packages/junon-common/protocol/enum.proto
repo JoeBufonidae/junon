@@ -287,7 +287,7 @@ enum BuildingType {
   Safe = 293;
   FireAlarm = 294;
   Sprinkler = 295;
-  ExtinguisherHolder = 296;
+  ItemHolder = 296;
   OxygenAnalyzer = 297;
 }
 
