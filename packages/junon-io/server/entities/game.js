@@ -889,6 +889,7 @@ class Game {
       }
     }
 
+    this.idGenerator.reserveSavedIds(sectorData.entities)
     new Lobby(this, sectorData.metadata, sectorData.entities )
   }
 
@@ -1188,6 +1189,7 @@ async setGameMode(gameMode) {
       this.isNight = this.hour < 6 || this.hour >= 18
     }
 
+    this.idGenerator.reserveSavedIds(entities)
     let sector = new SurvivalSector(this, metadata, entities)
     await this.initCreatorTeam()
   }

@@ -16,8 +16,18 @@ class InvalidBuildingTypeError extends Error {}
 
 
 class Item extends BaseTransientEntity {
+  // two things sharing an id makes the client blank one of the inventory slots,
+  // so an item whose saved id is already taken gets a new one instead
+  static claimSavedId(game, savedId) {
+    if (!savedId || !game.getEntity(savedId)) return savedId
+
+    if (typeof LOG !== "undefined") {
+      LOG.warn(`Duplicate entity id ${savedId} while loading an item in sector ${game.sectorUid}, assigning a new id`)
+    }
+  }
+
   constructor(owner, typeIdOrName, options = {}) {
-    super(owner.game, options.id)
+    super(owner.game, Item.claimSavedId(owner.game, options.id))
 
     this.options = options
 
