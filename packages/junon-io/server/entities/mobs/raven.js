@@ -49,7 +49,7 @@ class Raven extends HoverMob {
     points.forEach((sourcePoint) => {
         Projectiles.Missile.build({
             weapon:        this,
-            destinationEntity:  attackTarget,
+            // destinationEntity:  attackTarget, // homing disabled
             source:      { x: sourcePoint[0],         y: sourcePoint[1] },
             destination: { x: attackTarget.getX(),    y: attackTarget.getY() },
             ignoreObstacles: true,

@@ -19,6 +19,11 @@ class MissileTurret extends BaseTower {
     return damage * multiplier
   }
 
+  // missiles only home on drones and ravens
+  canHomeOn(target) {
+    return ["Mobs.Drone", "Mobs.Raven"].includes(target.getConstantsTable())
+  }
+
   performAttack(attackTarget) {
     if (!this.hasAmmo() && !this.hasInfiniteAmmo()) return
 
@@ -35,7 +40,7 @@ class MissileTurret extends BaseTower {
 
     const projectile = Projectiles.Missile.build({
       weapon:  this,
-      destinationEntity:  attackTarget,
+      destinationEntity:  this.canHomeOn(attackTarget) ? attackTarget : null,
       source:      { x: this.getX(),         y: this.getY() },
       destination: this.calculateDestination(attackTarget),
       ignoreObstacles: true
