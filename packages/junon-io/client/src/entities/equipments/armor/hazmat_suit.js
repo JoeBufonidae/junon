@@ -15,10 +15,6 @@ class HazmatSuit extends ArmorEquipment {
     this.sprite.position.y = -16
   }
 
-  hasOxygen() {
-    return true
-  }
-
   getType() {
     return Protocol.definition().BuildingType.HazmatSuit
   }

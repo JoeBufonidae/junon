@@ -1852,6 +1852,12 @@ class Game {
     } else if (data.group === 'items') {
       this.sector.setItemCustomStats(data.type, data.stats)
     }
+
+    // suit brightness and tank size may have changed
+    if ((data.group === 'entities' || data.group === 'items') && this.player) {
+      Object.values(this.sector.players || {}).forEach((player) => { player.redrawVisionLight() })
+      this.player.onOxygenChanged()
+    }
   }
 
   onMapAction(data) {
@@ -4042,10 +4048,9 @@ arrow.style.setProperty('--arrow-color',realColor)
     if (!equipmentKlass) return
     if (equipmentKlass.prototype.isUnbreakable() && !equipmentKlass.prototype.shouldShowUsage()) return
 
-    let maxUsage;
-    if(this.sector.entityCustomStats[inventorySlot.dataset.id]) maxUsage = this.sector.entityCustomStats[inventorySlot.dataset.id].capacity
-    else if(this.sector.itemCustomStats[inventorySlot.dataset.type]) maxUsage = this.sector.itemCustomStats[inventorySlot.dataset.type].capacity
-    else maxUsage = equipmentKlass.prototype.getStats().usageCapacity || 100
+    const ownStats = this.sector.entityCustomStats[inventorySlot.dataset.id]
+    const typeStats = this.sector.itemCustomStats[inventorySlot.dataset.type]
+    const maxUsage = (ownStats && ownStats.capacity) || (typeStats && typeStats.capacity) || equipmentKlass.prototype.getStats().usageCapacity || 100
     this.renderItemUsageFor(inventorySlot, usage, maxUsage)
 
     if (this.isMobile() && inventorySlot.dataset.id === this.mobilePrimaryActionBtn.dataset.id) {

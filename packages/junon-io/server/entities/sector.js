@@ -690,19 +690,45 @@ initSettings(entities) {
     })
   }
 
+  // the client gets custom stats as whole numbers only, and has no use for these
+  getClientCustomStats(stats) {
+    const result = Object.assign({}, stats)
+    delete result.immunity
+    delete result.equipTime
+    delete result.walkStaminaFloor
+    delete result.walkStaminaAsteroid
+    return result
+  }
+
+  // item stats are not part of the join data, so a joining player is sent them here
+  sendItemCustomStats(player) {
+    const send = (group, type, stats) => {
+      this.getSocketUtil().emit(player.getSocket(), "CustomStats", { group: group, type: type, stats: this.getClientCustomStats(stats) })
+    }
+
+    for (let type in this.itemCustomStats) {
+      send("items", parseInt(type), this.itemCustomStats[type])
+    }
+
+    for (let id in this.entityCustomStats) {
+      const entity = this.game.getEntity(parseInt(id))
+      if (entity && entity.isItem && entity.isItem()) send("entities", parseInt(id), this.entityCustomStats[id])
+    }
+  }
+
   setCustomItemStat(type, stats) {
     this.itemCustomStats[type] = stats
     this.getSocketUtil().broadcast(this.game.getSocketIds(), "CustomStats", {
       group: "items",
       type: type,
-      stats: stats
+      stats: this.getClientCustomStats(stats)
     })
   }
 
   setCustomEntityStat(id, stats) {
     this.entityCustomStats[id] = stats
 
-    const broadcastStats = Object.assign({}, stats)
+    const broadcastStats = this.getClientCustomStats(stats)
     const minZoom = broadcastStats.minZoom
     const maxZoom = broadcastStats.maxZoom
     delete broadcastStats.minZoom

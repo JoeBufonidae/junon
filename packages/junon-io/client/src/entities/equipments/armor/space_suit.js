@@ -83,10 +83,6 @@ class SpaceSuit extends ArmorEquipment {
     return sprite
   }
 
-  hasOxygen() {
-    return true
-  }
-
   getType() {
     return Protocol.definition().BuildingType.SpaceSuit
   }

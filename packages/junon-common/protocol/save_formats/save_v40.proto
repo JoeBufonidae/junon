@@ -77,6 +77,13 @@ message CustomStat {
   bool fovImmunity = 13;
   uint32 maxHealthRegen = 14;
   uint32 sightRadius = 15;
+  uint32 oxygen = 16;
+  float equipTime = 17;
+  uint32 defense = 18;
+  string immunity = 19;
+  uint32 walkStaminaFloor = 20;
+  uint32 lightLevel = 21;
+  uint32 walkStaminaAsteroid = 22;
 }
 
 message Sellable {

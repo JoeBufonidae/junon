@@ -2077,7 +2077,7 @@ class Player extends BaseEntity {
   getOxygen() {
     const armor = this.getArmorEquipment()
     if (armor && typeof armor.hasOxygen === 'function' && armor.hasOxygen()) {
-      return armor.oxygen
+      return armor.oxygen !== undefined ? Math.min(armor.oxygen, armor.getMaxOxygen()) : armor.getMaxOxygen()
     } else {
       return this.oxygen
     }

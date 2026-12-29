@@ -57,7 +57,7 @@ class OxygenGenerator extends BaseBuilding {
       let amount = armorEquipment.getUnfilledOxygen()
       let amountDrained = this.consumeResource("oxygen", amount)
       if (amountDrained > 0) {
-        armorEquipment.setOxygen(armorEquipment.oxygen + amountDrained, user)
+        armorEquipment.setOxygen(armorEquipment.getOxygen() + amountDrained, user)
         this.getPlacer() && this.getPlacer().progressTutorial("main", 7)
         if (user && user.isPlayer()) {
           user.walkthroughManager.handle("refill_space_suit")

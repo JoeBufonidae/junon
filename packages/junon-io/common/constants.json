@@ -897,6 +897,8 @@
     "inventoryCount": 32,
     "happiness": 100,
     "stamina": 100,
+    "walkStaminaFloor": 60,
+    "walkStaminaAsteroid": 30,
     "hunger": 100,
     "thirst": 100,
     "stats": {
@@ -4484,7 +4486,8 @@
       "description": "Hat that santa wears"
     },
     "SpaceSuit": {
-      "walkStaminaLimitDelta": -15,
+      "walkStaminaFloor": 45,
+      "walkStaminaAsteroid": 35,
       "parent": "Equipments.BaseEquipment",
       "width": 64,
       "height": 64,
@@ -4507,6 +4510,8 @@
       "description": "Wear this in space to avoid suffocating"
     },
     "CombatArmor": {
+      "walkStaminaFloor": 30,
+      "walkStaminaAsteroid": 25,
       "parent": "Equipments.BaseEquipment",
       "width": 64,
       "height": 64,
@@ -4530,6 +4535,8 @@
       "description": "Good for melee combat. Reduces damage by 4."
     },
     "ImperialSpecialForcesArmor": {
+      "walkStaminaFloor": 24,
+      "walkStaminaAsteroid": 18,
       "parent": "Equipments.BaseEquipment",
       "width": 64,
       "height": 64,
@@ -4618,6 +4625,8 @@
       "description": "Cult Leader clothing"
     },
     "HazmatSuit": {
+      "walkStaminaFloor": 24,
+      "walkStaminaAsteroid": 18,
       "parent": "Equipments.BaseEquipment",
       "width": 64,
       "height": 64,

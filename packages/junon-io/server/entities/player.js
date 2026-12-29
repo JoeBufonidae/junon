@@ -702,6 +702,33 @@ class Player extends BaseEntity {
     }
   }
 
+  // poison and miasma are checked where they are applied. these four are checked here,
+  // for players only, so that mobs keep behaving as before
+  getSuitBlockedEffects() {
+    return ["fire", "fear", "spin", "paralyze"]
+  }
+
+  setEffectLevel(effect, level, duration) {
+    if (level > 0 && this.getSuitBlockedEffects().includes(effect) && this.isImmuneTo(effect)) return
+
+    super.setEffectLevel(effect, level, duration)
+  }
+
+  // putting on an immune suit ends an effect the player already has
+  clearBlockedEffects() {
+    this.getSuitBlockedEffects().forEach((effect) => {
+      if (this.hasEffect(effect) && this.isImmuneTo(effect)) this.removeEffect(effect)
+    })
+  }
+
+  // no burn damage from a floor on fire. lava still hurts
+  consumeFire() {
+    const platform = this.getStandingPlatform()
+    if (platform && platform.isOnFire() && !platform.isLava() && this.isImmuneTo("fire")) return
+
+    super.consumeFire()
+  }
+
   async updateCurrentUser() {
     if (this.isAnonymous()) return
     let user = await User.findOne({ where: { uid: this.uid } })
@@ -3299,14 +3326,21 @@ class Player extends BaseEntity {
     delete this.clientState[group][id]
   }
 
+  // steps walked per point of stamina, so higher is better. rock, soil and lattice
+  // count as asteroid. suits without their own values in constants.json use the player's
+  getWalkStaminaThreshold() {
+    const key = this.isOnRockLikeTile() ? "walkStaminaAsteroid" : "walkStaminaFloor"
+    const armor = this.getArmorEquipment()
+
+    return armor && armor.getWalkStaminaLimit ? armor.getWalkStaminaLimit(key) : Constants.Player[key]
+  }
+
   getStaminaConsumptionThreshold(activityType) {
     let result = 0
 
     switch(activityType) {
       case "walk":
-        result = 50
-        // walking on rock, soil or lattice without a space suit tires you out faster
-        if (this.isOnRockLikeTile() && !this.hasSpaceSuitEquipped()) result = 25
+        result = this.getWalkStaminaThreshold()
         break
       case "attack":
         result = 10
@@ -3314,13 +3348,6 @@ class Player extends BaseEntity {
       case "mine":
         result = 10
         break
-    }
-
-    // per-suit change to the walk limit: "walkStaminaLimitDelta" in constants.json (negative tires faster)
-    if (activityType === "walk") {
-      const armor = this.getArmorEquipment()
-      const delta = (armor && armor.getConstants().walkStaminaLimitDelta) || 0
-      result = Math.max(1, result + delta)
     }
 
     return result
@@ -4048,6 +4075,7 @@ class Player extends BaseEntity {
     this.processSuitRefill()
     this.processOxygenResync()
     this.consumeFood()
+    this.clearBlockedEffects()
     this.consumeFire()
     this.consumePoison()
     this.checkOxygenExposure()
@@ -4530,7 +4558,7 @@ class Player extends BaseEntity {
     if (!this.sector.settings["isOxygenEnabled"]) return
 
     // you keep the air your body can hold from the suit
-    const suitOxygen = previousItem.instance.oxygen
+    const suitOxygen = previousItem.instance.getOxygen()
     if (typeof suitOxygen === "number") {
       this.setOxygen(Math.max(this.oxygen, Math.min(suitOxygen, Constants.Player.oxygen)))
     }
@@ -4554,8 +4582,7 @@ class Player extends BaseEntity {
   getEquipDelaySeconds(item) {
     const settings = this.getEquipDelaySettings()
     const instance = item && item.instance
-    const constants = instance && typeof instance.getConstants === "function" ? instance.getConstants() : null
-    const override = constants ? constants.equipDelaySeconds : undefined
+    const override = instance && typeof instance.getEquipDelaySeconds === "function" ? instance.getEquipDelaySeconds() : undefined
     return typeof override === "number" ? override : settings.defaultSeconds
   }
 
@@ -4707,7 +4734,7 @@ class Player extends BaseEntity {
     if (wanted >= 1) {
       const drained = refill.source.consumeResource("oxygen", wanted)
       if (drained > 0) {
-        armor.setOxygen(armor.oxygen + drained, this)
+        armor.setOxygen(armor.getOxygen() + drained, this)
         refill.carry -= drained
         if (!refill.hasTransferred) {
           refill.hasTransferred = true
@@ -4754,7 +4781,7 @@ class Player extends BaseEntity {
 
     const armor = this.getArmorEquip()
     if (armor && armor.hasOxygen() && typeof armor.onOxygenChanged === "function") {
-      armor.onOxygenChanged(armor.oxygen, this)
+      armor.onOxygenChanged(armor.getOxygen(), this)
     }
     this.onStateChanged("oxygen")
   }
@@ -4880,7 +4907,7 @@ class Player extends BaseEntity {
   getOxygen() {
     const armor = this.getArmorEquip()
     if (armor && armor.hasOxygen()) {
-      return armor.oxygen
+      return armor.getOxygen()
     } else {
       return this.oxygen
     }
@@ -4904,11 +4931,6 @@ class Player extends BaseEntity {
     const isSoil = platform.hasCategory("soil")
     const isLattice = platform.getType() === Protocol.definition().BuildingType.Lattice
     return isRock || isSoil || isLattice
-  }
-
-  hasSpaceSuitEquipped() {
-    const armor = this.getArmorEquipment()
-    return !!armor && armor.getType() === Protocol.definition().BuildingType.SpaceSuit
   }
 
   getSpeedMultiplier() {
@@ -7040,6 +7062,11 @@ Object.assign(Player.prototype, Movable.prototype, {
   },
   getSpeed() {
     let speed = this.speed ? this.speed : Constants.Player.speed
+
+    // a suit given a speed with /stat replaces the wearer's speed while worn
+    const armor = this.getArmorEquipment()
+    const suitSpeed = armor && armor.getWearerSpeed && armor.getWearerSpeed()
+    if (suitSpeed) speed = suitSpeed
 
     // apply buffs
 

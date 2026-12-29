@@ -14,10 +14,6 @@ class ImperialSpecialForcesArmor extends ArmorEquipment {
     this.sprite.position.y = -1
   }
 
-  hasOxygen() {
-    return true
-  }
-
   getType() {
     return Protocol.definition().BuildingType.ImperialSpecialForcesArmor
   }

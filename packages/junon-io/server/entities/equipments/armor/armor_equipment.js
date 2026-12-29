@@ -1,5 +1,6 @@
 const BaseEquipment = require("./../base_equipment")
 const Protocol = require('../../../../common/util/protocol')
+const Constants = require('../../../../common/constants.json')
 
 class ArmorEquipment extends BaseEquipment {
   applyVelocity(player, velocity) {
@@ -28,8 +29,42 @@ class ArmorEquipment extends BaseEquipment {
     this.setUsage(this.usage - amount)
   }
 
+  // a value set with /stat for this one suit, else for every suit of this type, else undefined
+  getCustomStat(key) {
+    const sector = this.sector
+    if (!sector) return undefined
+
+    const own = this.item && sector.entityCustomStats && sector.entityCustomStats[this.item.id]
+    if (own && own.hasOwnProperty(key)) return own[key]
+
+    const forType = sector.itemCustomStats && sector.itemCustomStats[this.getType()]
+    if (forType && forType.hasOwnProperty(key)) return forType[key]
+
+    return undefined
+  }
+
   getDefense() {
-    return this.getStats().defense || 0
+    const custom = this.getCustomStat("defense")
+    return custom !== undefined ? custom : (this.getStats().defense || 0)
+  }
+
+  getEquipDelaySeconds() {
+    const custom = this.getCustomStat("equipTime")
+    return custom !== undefined ? custom : this.getConstants().equipDelaySeconds
+  }
+
+  // key is "walkStaminaFloor" or "walkStaminaAsteroid"
+  getWalkStaminaLimit(key) {
+    const custom = this.getCustomStat(key)
+    if (custom !== undefined) return custom
+
+    const value = this.getConstants()[key]
+    return value !== undefined ? value : Constants.Player[key]
+  }
+
+  // walking speed of the wearer in /speed units, undefined when the suit does not change it
+  getWearerSpeed() {
+    return this.getCustomStat("speed")
   }
 
   use(player, targetEntity, options = {}) {
@@ -41,7 +76,7 @@ class ArmorEquipment extends BaseEquipment {
   }
 
   hasOxygen() {
-    return false
+    return this.getMaxOxygen() > 0
   }
 
   isArmor() {
@@ -52,12 +87,21 @@ class ArmorEquipment extends BaseEquipment {
     return Protocol.definition().EquipmentRole.Armor
   }
 
-  getImmunity() {
+  getDefaultImmunity() {
     return []
   }
 
+  getImmunity() {
+    const custom = this.getCustomStat("immunity")
+    if (custom === undefined) return this.getDefaultImmunity()
+
+    return custom === "none" ? [] : custom.split(",")
+  }
+
+  // a suit that only got its tank from /stat has no saved amount yet, so it starts full
   getOxygen() {
-    return this.oxygen
+    if (typeof this.oxygen !== "number") return this.getMaxOxygen()
+    return Math.min(this.oxygen, this.getMaxOxygen())
   }
 
   // saved with the item as oxygen + 1, so that 0 can mean "not saved" (old saves get a full tank)
@@ -84,7 +128,7 @@ class ArmorEquipment extends BaseEquipment {
   }
 
   getUnfilledOxygen() {
-    return this.getMaxOxygen() - this.oxygen
+    return this.getMaxOxygen() - this.getOxygen()
   }
 
   onOxygenChanged(oxygen, user) {
@@ -103,11 +147,14 @@ class ArmorEquipment extends BaseEquipment {
   }
 
   getMaxOxygen() {
-    return this.getConstants().stats.oxygen
+    const custom = this.getCustomStat("oxygen")
+    return custom !== undefined ? custom : (this.getStats().oxygen || 0)
   }
 
   onEquipmentConstructed() {
-    this.oxygen = this.getMaxOxygen()
+    if (this.getStats().oxygen) {
+      this.oxygen = this.getMaxOxygen()
+    }
     this.syncOxygenForSave()
   }
 

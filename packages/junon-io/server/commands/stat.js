@@ -15,6 +15,9 @@ class Stat extends BaseCommand {
       "/stat [mob_type|building_type|weapon|player]",
       "/stat [mob_type|building_type|weapon|player] <flags>",
       "/stat [mob_type|building_type|weapon|player] <stat>:*[multiply]",
+      "/stat [suit|suit_id] [oxygen|equipTime|defense|immunity|durability|floorStamina|asteroidStamina|speed|light]:[value]",
+      "ex: /stat Space_Suit oxygen:500 equipTime:2 immunity:poison,fire",
+      "ex: /stat Combat_Armor speed:default",
       "ex: /stat Lead_Pipe damage:8"
     ]
   }
@@ -30,6 +33,8 @@ class Stat extends BaseCommand {
     let keyValueMap = this.convertKeyValueArgsToObj(keyValueArgs)
 
     let klassName = this.sector.klassifySnakeCase(type)
+
+    if (this.performSuitStat(caller, type, klassName, keyValueMap)) return
 
     if (Object.keys(keyValueMap).length === 0) {
       // read only
@@ -144,6 +149,136 @@ class Stat extends BaseCommand {
       }
       caller.showChatSuccess(this.formatEntityStat(entity))
     }
+  }
+
+  getSuitStatRules() {
+    // name typed in the command -> name stored, allowed range
+    return {
+      oxygen:     { key: "oxygen",     min: 0,   max: 100000,  whole: true },
+      equipTime:  { key: "equipTime",  min: 0,   max: 600 },
+      defense:    { key: "defense",    min: 0,   max: 9999999, whole: true },
+      immunity:   { key: "immunity" },
+      durability: { key: "capacity",   min: 1,   max: 9999999, whole: true },
+      // steps walked per point of stamina, so higher is better
+      floorStamina:    { key: "walkStaminaFloor",    min: 1, max: 1000, whole: true },
+      asteroidStamina: { key: "walkStaminaAsteroid", min: 1, max: 1000, whole: true },
+      speed:      { key: "speed",      min: 1,   max: 50,      whole: true },
+      light:      { key: "lightLevel", min: 0,   max: 1 }
+    }
+  }
+
+  getImmunityNames() {
+    return ["poison", "miasma", "fire", "fear", "spin", "paralyze"]
+  }
+
+  // returns the value to store, or undefined when the text is not allowed
+  parseSuitStat(name, rule, text) {
+    if (name === "immunity") {
+      const names = String(text).toLowerCase().split(",").filter((part) => part)
+      if (names.length === 1 && names[0] === "none") return "none"
+      if (names.length === 0 || !names.every((part) => this.getImmunityNames().includes(part))) return undefined
+      return [...new Set(names)].join(",")
+    }
+
+    const value = Number(text)
+    if (text === "" || text === undefined || !Number.isFinite(value)) return undefined
+    if (value < rule.min || value > rule.max) return undefined
+    if (rule.whole && !Number.isInteger(value)) return undefined
+
+    // brightness is stored as a percent + 1 so it travels as a whole number
+    return name === "light" ? Math.round(value * 100) + 1 : value
+  }
+
+  // handles /stat for suits and armor. returns false when the target is not one
+  performSuitStat(caller, type, klassName, keyValueMap) {
+    let klass = Item.getKlassByName(klassName)
+    let suitItem = null
+
+    if (!klass || !klass.prototype.isArmor || !klass.prototype.isArmor()) {
+      const entity = /^\d+$/.test(type) ? this.game.getEntity(parseInt(type)) : null
+      if (!entity || !entity.isItem || !entity.isItem() || !entity.isArmor()) return false
+
+      suitItem = entity
+      klass = entity.getKlass(entity.type)
+    }
+
+    const suitType = klass.prototype.getType()
+    const statMap = suitItem ? this.sector.entityCustomStats : this.sector.itemCustomStats
+    const id = suitItem ? suitItem.id : suitType
+
+    if (Object.keys(keyValueMap).length === 0) {
+      caller.showChatSuccess(this.formatSuitStat(klass, suitItem))
+      return true
+    }
+
+    const rules = this.getSuitStatRules()
+    const stats = Object.assign({}, statMap[id])
+    let isChanged = false
+
+    for (let name in keyValueMap) {
+      const rule = rules.hasOwnProperty(name) ? rules[name] : null
+      const text = keyValueMap[name]
+
+      if (!rule) {
+        caller.showChatError("No such suit stat " + name + ". Use: " + Object.keys(rules).join(", "))
+      } else if (text === "default") {
+        delete stats[rule.key]
+        isChanged = true
+      } else {
+        const value = this.parseSuitStat(name, rule, text)
+        if (value === undefined) {
+          const range = name === "immunity" ? "none, or any of " + this.getImmunityNames().join(",") : "[" + rule.min + "-" + rule.max + "]"
+          caller.showChatError("valid value for " + name + " is " + range)
+        } else {
+          stats[rule.key] = value
+          isChanged = true
+        }
+      }
+    }
+
+    if (isChanged) {
+      if (suitItem) {
+        this.sector.setCustomEntityStat(id, stats)
+      } else {
+        this.sector.setCustomItemStat(id, stats)
+      }
+      this.refreshSuitWearers()
+    }
+
+    caller.showChatSuccess(this.formatSuitStat(klass, suitItem))
+    return true
+  }
+
+  // tank sizes and immunities may have changed under players who are wearing a suit right now
+  refreshSuitWearers() {
+    this.game.getPlayerList().forEach((player) => {
+      const armor = player.getArmorEquipment()
+      if (armor && armor.hasOxygen()) armor.onOxygenChanged(armor.getOxygen(), player)
+    })
+  }
+
+  formatSuitStat(klass, suitItem) {
+    const type = klass.prototype.getType()
+    const own = (suitItem && this.sector.entityCustomStats[suitItem.id]) || {}
+    const forType = this.sector.itemCustomStats[type] || {}
+    const custom = Object.assign({}, forType, own)
+    const constants = klass.prototype.getConstants()
+    const stats = constants.stats || {}
+    const pick = (key, fallback) => custom.hasOwnProperty(key) ? custom[key] : fallback
+
+    const immunity = pick("immunity", klass.prototype.getDefaultImmunity().join(",") || "none")
+    const equipTime = pick("equipTime", constants.equipDelaySeconds !== undefined ? constants.equipDelaySeconds : 5)
+    const light = custom.hasOwnProperty("lightLevel") ? (custom.lightLevel - 1) / 100 : (constants.brightness || 0)
+
+    return `oxygen:${pick("oxygen", stats.oxygen || 0)} ` +
+           `equipTime:${equipTime} ` +
+           `defense:${pick("defense", stats.defense || 0)} ` +
+           `immunity:${immunity} ` +
+           `durability:${pick("capacity", stats.usageCapacity || 100)} ` +
+           `floorStamina:${pick("walkStaminaFloor", constants.walkStaminaFloor || Constants.Player.walkStaminaFloor)} ` +
+           `asteroidStamina:${pick("walkStaminaAsteroid", constants.walkStaminaAsteroid || Constants.Player.walkStaminaAsteroid)} ` +
+           `speed:${pick("speed", Constants.Player.speed)} ` +
+           `light:${light}`
   }
 
   modifyStat(stat, keyValueMap, caller) {

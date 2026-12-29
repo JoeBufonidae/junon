@@ -2526,6 +2526,7 @@ async setGameMode(gameMode) {
     }
 
     this.getSocketUtil().emit(player.getSocket(), "JoinGame", payload)
+    this.sector.sendItemCustomStats(player)
     let topTeams = this.getTopTeams()
     this.getSocketUtil().emit(player.socket, "Leaderboard", { rankings: topTeams })
 

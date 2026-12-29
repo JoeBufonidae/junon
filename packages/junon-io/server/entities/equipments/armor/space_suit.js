@@ -5,10 +5,6 @@ const Constants = require("./../../../../common/constants.json")
 
 class SpaceSuit extends ArmorEquipment {
 
-  hasOxygen() {
-    return true
-  }
-
   getDampingFactor() {
     return 0.9
   }

@@ -24,7 +24,7 @@ class OxygenTank extends BaseBuilding {
       let amount = armorEquipment.getUnfilledOxygen()
       let amountDrained = this.consumeResource("oxygen", amount)
       if (amountDrained > 0) {
-        armorEquipment.setOxygen(armorEquipment.oxygen + amountDrained, user)
+        armorEquipment.setOxygen(armorEquipment.getOxygen() + amountDrained, user)
       }
     }
   }

@@ -142,18 +142,18 @@ class SuitStation extends BaseBuilding {
     if (!armor) return this.getSuitStatRow("Stored", "None")
 
     const constants = armor.getConstants()
-    const stats = constants.stats || {}
     const rows = [["Stored", armor.getTypeName()]]
 
     const percent = String(this.content || "").split(":")[2]
     const [, , , usage, maxUsage] = String(this.content || "").split(":")
     if (maxUsage) rows.push(["Usage", usage + "/" + maxUsage])
 
-    if (percent && stats.oxygen) {
-      const oxygen = Math.round(stats.oxygen * Number(percent) / 100)
-      rows.push(["Oxygen", oxygen + "/" + stats.oxygen])
+    const maxOxygen = armor.getMaxOxygen()
+    if (percent && maxOxygen) {
+      const oxygen = Math.round(maxOxygen * Number(percent) / 100)
+      rows.push(["Oxygen", oxygen + "/" + maxOxygen])
     }
-    if (stats.defense) rows.push(["Defense", stats.defense])
+    if (armor.getDefense()) rows.push(["Defense", armor.getDefense()])
 
     return rows.map(([label, value]) => { return this.getSuitStatRow(label, value) }).join("")
   }

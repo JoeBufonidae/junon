@@ -5,11 +5,7 @@ const Constants = require("./../../../../common/constants.json")
 
 class HazmatSuit extends ArmorEquipment {
 
-  hasOxygen() {
-    return true
-  }
-
-  getImmunity() {
+  getDefaultImmunity() {
     return ["poison", "miasma"]
   }
 

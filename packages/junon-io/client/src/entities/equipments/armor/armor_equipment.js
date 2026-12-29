@@ -7,8 +7,32 @@ class ArmorEquipment extends BaseEquipment {
     return this.data.user.armorEquipContainer
   }
 
+  // a value set with /stat for this one suit, else for every suit of this type, else undefined
+  getCustomStat(key) {
+    const sector = this.game.sector
+    if (!sector) return undefined
+
+    const own = sector.entityCustomStats && sector.entityCustomStats[this.id]
+    if (own && own.hasOwnProperty(key)) return own[key]
+
+    const forType = sector.itemCustomStats && sector.itemCustomStats[this.getType()]
+    if (forType && forType.hasOwnProperty(key)) return forType[key]
+
+    return undefined
+  }
+
   hasOxygen() {
-    return false
+    return this.getMaxOxygen() > 0
+  }
+
+  getDefense() {
+    const custom = this.getCustomStat("defense")
+    return custom !== undefined ? custom : (this.getConstants().stats.defense || 0)
+  }
+
+  getBrightness() {
+    const custom = this.getCustomStat("lightLevel")
+    return custom !== undefined ? (custom - 1) / 100 : super.getBrightness()
   }
 
   repositionSprite() {
@@ -56,7 +80,8 @@ class ArmorEquipment extends BaseEquipment {
 
 
   getMaxOxygen() {
-    return this.getConstants().stats.oxygen
+    const custom = this.getCustomStat("oxygen")
+    return custom !== undefined ? custom : ((this.getConstants().stats || {}).oxygen || 0)
   }
 
 
