@@ -13,6 +13,7 @@ class Sprinkler extends BaseBuilding {
     this.sector.sprinklers = this.sector.sprinklers || {}
     this.sector.sprinklers[this.id] = this
     this.container.addProcessor(this)
+    this.setOpen(false)
   }
 
   unregister() {
@@ -37,7 +38,9 @@ class Sprinkler extends BaseBuilding {
 
   executeTurn() {
     if (this.game.timestamp % Constants.physicsTimeStep !== 0) return
-    if (Object.keys(this.sources).length === 0) return
+    const isOn = Object.keys(this.sources).length > 0
+    this.setOpen(isOn && this.hasWater()) // "open" is what makes the client draw the spray
+    if (!isOn) return
 
     const room = this.getRoom()
     if (!room) return
@@ -51,6 +54,21 @@ class Sprinkler extends BaseBuilding {
     if (!this.drawWater()) return
 
     fires.forEach((flame) => flame.removeFire())
+  }
+
+  setOpen(isOpen) {
+    if (this.isOpen !== isOpen) {
+      this.isOpen = isOpen
+      this.onOpenStateChanged()
+    }
+  }
+
+  hasWater() {
+    const amount = this.getResourceConsumption("liquid")
+    if (this.getResourceStored("liquid") >= amount) return true
+
+    const network = this.getLiquidNetwork()
+    return !!network && network.getTotalResourceStored() >= amount
   }
 
   // own tank first, then whatever is stored elsewhere on the pipes

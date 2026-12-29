@@ -31,8 +31,12 @@ class FireAlarm extends AirAlarm {
     this.lcdSprite.position.x = 8
     this.lcdSprite.tint = this.isOpen ? this.getAlertTint() : 0x07b24c // green
 
-    sprite.addChild(this.baseSprite)
-    sprite.addChild(this.lcdSprite)
+    // buildings are drawn turned a quarter left by default, so turn the picture back
+    const picture = new PIXI.Container()
+    picture.rotation = Math.PI / 2
+    picture.addChild(this.baseSprite)
+    picture.addChild(this.lcdSprite)
+    sprite.addChild(picture)
 
     return sprite
   }
