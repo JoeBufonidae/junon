@@ -6204,11 +6204,12 @@
     "Sprinkler": {
       "width": 32, "height": 32,
       "isPassable": true, "useOriginalSize": true,
+      "isInteractable": true, "showInteractTooltip": true,
       "categories": {"liquid_consumer": true, "liquid_storage": true},
       "cost": {"gold": 100},
       "requirements": {"IronBar": 5, "LiquidPipe": 2},
       "stats": {"health": 75, "count": 100, "liquidConsumption": 5, "liquidCapacity": 25, "clientResource": "liquid"},
-      "description": "Puts out fire when a fire alarm goes off. Needs water"
+      "description": "Puts out fire when a fire alarm goes off. Run it by hand to water crops. Needs water"
     },
     "AirAlarm": {
       "width": 32,
