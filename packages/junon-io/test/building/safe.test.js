@@ -82,7 +82,7 @@ describe("Safe registration and spawning", () => {
     expect(Safe.prototype.getSpritePath()).toBe("safe.png")
   })
 
-  test("default spawnitem drops the pickup beyond the player's immediate reach", () => {
+  test("default spawnitem drops the pickup one tile in front of the player", () => {
     const command = Object.create(SpawnItem.prototype)
     command.sector = { spawnItem: jest.fn() }
     const caller = {
@@ -97,7 +97,7 @@ describe("Safe registration and spawning", () => {
       player: caller,
       type: "Safe",
       count: null,
-      x: 100 + 2 * require("../../common/constants.json").tileSize,
+      x: 100 + require("../../common/constants.json").tileSize,
       y: 200
     })
   })

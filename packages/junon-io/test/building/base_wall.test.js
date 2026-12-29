@@ -1,6 +1,12 @@
 const BaseWall = require('../../client/src/entities/buildings/base_wall')
 const Airlock = require('../../client/src/entities/buildings/airlock')
 const BaseBuilding = require('../../client/src/entities/buildings/base_building')
+const Protocol = require('../../common/util/protocol')
+
+global.debugMode = false
+beforeAll(async () => {
+  await new Promise((resolve, reject) => Protocol.initServer(error => error ? reject(error) : resolve()))
+})
 
 describe('wall door neighbors', () => {
   test('connects to doors in adjacent structure tiles without losing wall connections', () => {
@@ -20,7 +26,11 @@ describe('wall door neighbors', () => {
       neighbors: 1 << 3,
       getRow: () => 4,
       getCol: () => 6,
+      getType: () => 'wall',
       container: {
+        armorMap: {
+          getNeighborsAllowEmpty: () => []
+        },
         structureMap: {
           getNeighborsAllowEmpty: jest.fn(() => neighbors)
         }
