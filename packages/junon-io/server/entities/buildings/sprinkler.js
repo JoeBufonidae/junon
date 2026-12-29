@@ -4,6 +4,8 @@ const BaseBuilding = require("./base_building")
 
 // sprays fire within this many pixels (6 tiles)
 const SPRAY_RANGE = 192
+const MANUAL_RUN_SECONDS = 5
+const SECONDS_TO_WATER_CROPS = 5 // of unbroken spraying, by hand or from an alarm
 
 class Sprinkler extends BaseBuilding {
 
@@ -36,24 +38,62 @@ class Sprinkler extends BaseBuilding {
     delete this.sources[sourceId]
   }
 
+  // pressing E runs it by hand
+  interact(user) {
+    if (!user.isPlayer()) return
+    if (this.manualSecondsLeft !== undefined) return // already running
+    if (!this.hasWater()) return user.showError("Sprinkler needs water")
+
+    this.manualSecondsLeft = MANUAL_RUN_SECONDS
+    this.setOpen(true)
+  }
+
   executeTurn() {
     if (this.game.timestamp % Constants.physicsTimeStep !== 0) return
-    const isOn = Object.keys(this.sources).length > 0
-    this.setOpen(isOn && this.hasWater()) // "open" is what makes the client draw the spray
-    if (!isOn) return
 
+    // the turn after the last second of a manual run
+    if (this.manualSecondsLeft === 0) this.manualSecondsLeft = undefined
+    if (this.sprayedSeconds >= SECONDS_TO_WATER_CROPS) {
+      this.sprayedSeconds = 0
+      this.waterCrops()
+    }
+
+    const isAlarmed = Object.keys(this.sources).length > 0
+    const isManual = this.manualSecondsLeft > 0
+
+    // spraying uses water whether or not there is a fire to put out
+    const hasSprayed = (isAlarmed || isManual) && this.drawWater()
+    this.sprayedSeconds = hasSprayed ? (this.sprayedSeconds || 0) + 1 : 0
+    if (isManual) {
+      this.manualSecondsLeft = hasSprayed ? this.manualSecondsLeft - 1 : undefined // ran dry
+    }
+    if (hasSprayed) {
+      this.getFiresInReach().forEach((flame) => flame.reduceFire()) // one level at a time, like the extinguisher
+    }
+
+    // "open" is what makes the client draw the spray
+    this.setOpen(hasSprayed)
+  }
+
+  // within reach, and in the same room if the sprinkler is in one
+  isInReach(entity, room) {
+    if (Math.hypot(entity.getX() - this.getX(), entity.getY() - this.getY()) > SPRAY_RANGE) return false
+    if (!room) return true
+
+    return this.sector.getRoomsOfEntity(entity).includes(room) ||
+           room.hasTile({ row: entity.getRow(), col: entity.getCol() })
+  }
+
+  getFiresInReach() {
     const room = this.getRoom()
-    if (!room) return
-    const fires = Object.values(this.sector.flames).filter((flame) => {
-      return flame.isOnFire() &&
-             Math.hypot(flame.getX() - this.getX(), flame.getY() - this.getY()) <= SPRAY_RANGE &&
-             (this.sector.getRoomsOfEntity(flame).includes(room) || room.hasTile({ row: flame.getRow(), col: flame.getCol() }))
-    })
-    if (fires.length === 0) return
+    return Object.values(this.sector.flames).filter((flame) => flame.isOnFire() && this.isInReach(flame, room))
+  }
 
-    if (!this.drawWater()) return
-
-    fires.forEach((flame) => flame.reduceFire()) // one level at a time, like the extinguisher
+  waterCrops() {
+    const room = this.getRoom()
+    Object.values(this.sector.crops)
+      .filter((crop) => !crop.isHarvestable && this.isInReach(crop, room))
+      .forEach((crop) => crop.water())
   }
 
   setOpen(isOpen) {
