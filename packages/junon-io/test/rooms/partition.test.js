@@ -375,9 +375,14 @@ test('3 walls side-by-side removed. partition request should only happen once', 
 test('walled oxygengenerator. place airlock should not create extra rooms', () => {
 })
 
-test('floor touching the edge of the map is open to space', async () => {
-  // the room is walled in everywhere except the bottom row, which is the map border
+test('the border of the map counts as a wall', async () => {
+  // walled in everywhere except the bottom row, which is the map border
   let map = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
     [w, w, w, 0, 0],
@@ -385,16 +390,45 @@ test('floor touching the edge of the map is open to space', async () => {
     [w, g, w, 0, 0]
   ]
 
-  grid.applyMap(map)
-  roomManager.partition({ row: 3, col: 2, rowCount: 1, colCount: 1, entity: entity })
+  grid.applyMap(map) // the grid is 10 tiles tall, so the last row is the map border
+  roomManager.partition({ row: 8, col: 2, rowCount: 1, colCount: 1, entity: entity })
+  await tick()
+
+  const room = roomManager.getFirstRoom()
+  expect(room.isAirtight()).toEqual(true)
+})
+
+test('floor on the border of the map with space beside it is open to space', async () => {
+  // same room, but the bottom right wall is missing
+  let map = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [w, w, w, 0, 0],
+    [w, g, w, 0, 0],
+    [w, g, 0, 0, 0]
+  ]
+
+  grid.applyMap(map) // the grid is 10 tiles tall, so the last row is the map border
+  roomManager.partition({ row: 8, col: 2, rowCount: 1, colCount: 1, entity: entity })
   await tick()
 
   const room = roomManager.getFirstRoom()
   expect(room.isAirtight()).toEqual(false)
 })
 
-test('wall along the edge of the map seals the room', async () => {
+test('wall along the border of the map seals the room', async () => {
+  // walls all the way round
   let map = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
     [w, w, w, 0, 0],
@@ -402,8 +436,8 @@ test('wall along the edge of the map seals the room', async () => {
     [w, w, w, 0, 0]
   ]
 
-  grid.applyMap(map)
-  roomManager.partition({ row: 3, col: 2, rowCount: 1, colCount: 1, entity: entity })
+  grid.applyMap(map) // the grid is 10 tiles tall, so the last row is the map border
+  roomManager.partition({ row: 8, col: 2, rowCount: 1, colCount: 1, entity: entity })
   await tick()
 
   const room = roomManager.getFirstRoom()

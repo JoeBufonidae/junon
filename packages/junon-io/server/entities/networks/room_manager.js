@@ -101,11 +101,10 @@ class RoomManager extends NetworkManager {
                          hit.col === 0
                         )
 
-    // there is only space past the edge of the map, so a tile there is always
-    // an edge of the room: the room is only sealed if that tile is airtight itself
-    if (isOnEdgeOfMap) return true
-
+    // the border of the map counts as a wall, but a tile there can still be open
+    // to space through the tiles beside it, so those are checked like anywhere else
     let hasGapOnEdge = neighbors.find((otherHit) => {
+      if (isOnEdgeOfMap && otherHit && this.isOutsideMap(otherHit)) return false
       if (!otherHit) return true
       return !otherHit.entity
     })
@@ -113,6 +112,12 @@ class RoomManager extends NetworkManager {
     if (hasGapOnEdge) return hasGapOnEdge
 
     return hit.entity.isAirtight()
+  }
+
+  isOutsideMap(hit) {
+    return hit.row < 0 || hit.col < 0 ||
+           hit.row >= this.container.getRowCount() ||
+           hit.col >= this.container.getColCount()
   }
 
   canBelongToMultipleNetworks(hit) {
