@@ -53,7 +53,7 @@ class Sprinkler extends BaseBuilding {
 
     if (!this.drawWater()) return
 
-    fires.forEach((flame) => flame.removeFire())
+    fires.forEach((flame) => flame.reduceFire()) // one level at a time, like the extinguisher
   }
 
   setOpen(isOpen) {
