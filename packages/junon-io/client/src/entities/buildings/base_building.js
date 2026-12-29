@@ -233,9 +233,12 @@ class BaseBuilding extends BaseEntity {
     }
 
     if (!Helper.isTargetWithinActionRange(this.game.player, this)) {
-      // out to deconstruct range: still highlight it, but it is too far to use
+      // out to deconstruct range: highlight it and show its menu, but it is too far to use
       if (Helper.isTargetWithinRange(this.game.player, this) && !this.game.player.isControllingGhost()) {
         this.game.selectEntity(this)
+        if (this.shouldShowEntityMenu()) {
+          this.game.showEntityMenu(this, { dontCloseMenus: true, selectedEntity: this, replaceSelected: true })
+        }
         if (options && options.isRightClick && this.hasInteractAction()) this.game.displayError("Too far")
       }
       return
@@ -318,9 +321,11 @@ class BaseBuilding extends BaseEntity {
       if (isLit) {
         this.game.highlight(this)
         player.setMouseTarget(this)
+        if (this.shouldShowEntityMenu()) this.game.showEntityMenu(this, { dontCloseMenus: true })
       } else {
         this.game.unhighlight(this)
         player.setMouseTarget(null)
+        if (this.shouldShowEntityMenu()) this.game.hideEntityMenu()
       }
     }
 
