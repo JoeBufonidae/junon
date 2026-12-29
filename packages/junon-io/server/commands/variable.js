@@ -12,6 +12,7 @@ class Variable extends BaseCommand {
       "/variable gain [name] [amount]",
       "/variable lose [name] [amount]",
       "/variable usage",
+      "/variable info [name]",
       "/variable names",
       "\n",
       "ex. /variable set powerlevel 10",
@@ -161,6 +162,25 @@ class Variable extends BaseCommand {
         caller.showChatSuccess("Variable storage: " + toMB(usedChars) + "/" + toMB(maxChars) + " MB (" + toPercent(usedChars) + " full)")
         caller.showChatSuccess("Variable count: " + eventHandler.variableCount)
         caller.showChatSuccess("Usage breakdown: names " + toUsagePercent(eventHandler.variableNameCharsUsed) + ", values " + toUsagePercent(eventHandler.variableValueCharsUsed) + ", overhead " + toUsagePercent(overheadChars) + " (" + limits.overheadChars + " per variable)")
+        break
+      }
+      case "info": {
+        key = args[1]
+        let eventHandler = this.sector.eventHandler
+
+        if (!key) {
+          caller.showChatError("Usage: /variable info [name]")
+        } else if (!eventHandler.hasVariable(key)) {
+          caller.showChatError("no such variable")
+        } else {
+          value = String(eventHandler.getVariable(key))
+          let total = eventHandler.getVariableCost(key, value)
+          let overheadChars = eventHandler.getVariableLimits().overheadChars
+
+          caller.showChatSuccess("Variable \"" + key + "\":")
+          caller.showChatSuccess("Chars used: " + total + " (" + key.length + " name, " + value.length + " content, " + overheadChars + " overhead)")
+          caller.showChatSuccess("Value: " + value)
+        }
         break
       }
       case "names": {
