@@ -1858,7 +1858,7 @@ class EventHandler {
     return this.getFunctionTable()[funcName]
   }
 
-  interpolateFunctions(result) {
+  interpolateFunctions(result, options = {}, params = {}) {
   let previousResult;
   let safetyCounter = 0;
   const maxIterations = 100;
@@ -1866,7 +1866,7 @@ class EventHandler {
   while ((result.includes('$') || result.includes('{')) && result !== previousResult && safetyCounter < maxIterations) {
     previousResult = result;
     result = this.convertBraceFunctions(result);
-    result = this.parseAndEvalExpression(result);
+    result = this.parseAndEvalExpression(result, options, params);
     safetyCounter++;
   }
 
@@ -1880,7 +1880,7 @@ convertBraceFunctions(text) {
   })
 }
 
-parseAndEvalExpression(expression) {
+parseAndEvalExpression(expression, options = {}, params = {}) {
   if (!expression || !expression.includes('$')) return expression;
 
   let innermostFuncRegex = /(\$[a-zA-Z0-9_]+)\(([^()]*?)\)/;
@@ -1908,9 +1908,53 @@ parseAndEvalExpression(expression) {
       evaluatedResult = String(evaluatedResult);
     }
 
+    let lookup = this.lookupVariableNamedByFunction(expression, match, evaluatedResult, options, params);
+    if (lookup !== null) return lookup;
+
     return expression.replace(fullMatchedText, evaluatedResult);
   }
   return expression.replace(fullMatchedText, `INVALID_${funcName.substring(1)}`);
+}
+
+// $$func(...) and {{func(...)}} name a variable with the function's result, the same way
+// $$name and {{name}} do. Also works with fixed text around it, like {{func(...)}exp}.
+// Returns null when no variable has that name, so things like "$$getGold(...)" still show "$500".
+lookupVariableNamedByFunction(expression, match, result, options, params) {
+  let before = expression.slice(0, match.index)
+  let after = expression.slice(match.index + match[0].length)
+
+  let dollar = /\$([a-zA-Z0-9_]*)$/.exec(before)
+  // letters stuck on the end, as in $$func(...)exp, are not treated as part of the name
+  if (dollar && !/^[a-zA-Z0-9_]/.test(after)) {
+    let value = this.getNamedValue(dollar[1] + result, options, params)
+    if (value !== null) return before.slice(0, dollar.index) + value + after
+  }
+
+  let open = /\{([a-zA-Z0-9_]*)$/.exec(before)
+  let close = /^([a-zA-Z0-9_]*)\}/.exec(after)
+  if (open && close) {
+    let value = this.getNamedValue(open[1] + result + close[1], options, params)
+    if (value !== null) return before.slice(0, open.index) + value + after.slice(close[0].length)
+  }
+
+  return null
+}
+
+getNamedValue(key, options, params) {
+  if (!key || this.isVariableInvalid(key)) return null
+
+  let value
+  if (Object.prototype.hasOwnProperty.call(this.variables, key)) {
+    if (key === "variables") this.refreshVariableList()
+    value = this.variables[key]
+  } else if (params && Object.prototype.hasOwnProperty.call(params, key)) {
+    value = params[key]
+  } else {
+    return null
+  }
+
+  if (typeof value === 'string' && !options.dontQuoteString) return "'" + value + "'"
+  return String(value)
 }
 
 cleanArgument(...args) {
@@ -1925,7 +1969,7 @@ cleanArgument(...args) {
     let parameters = params || {}
 
     result = this.interpolateVariables(result, parameters, options, this.variables)
-    result = this.interpolateFunctions(result)
+    result = this.interpolateFunctions(result, options, parameters)
 
     if (!this.isImportedFromCommandBlock) {
       result = result.replace(/{.*?}/g, (x) => {
