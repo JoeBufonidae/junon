@@ -4177,6 +4177,9 @@ arrow.style.setProperty('--arrow-color',realColor)
     this.sector.initPlayers(data)
     this.sector.setSettings(data.sector.settings)
 
+    // the new sector starts with default light, so apply the current hour again
+    this.sector.lightManager.setDarkness(this.hour)
+
     this.renderInventory(data)
     this.onEquipIndexChanged(data)
 
@@ -4559,6 +4562,12 @@ arrow.style.setProperty('--arrow-color',realColor)
 
     this.sector.initPlayers(data)
     this.sector.setSettings(data.sector.settings)
+
+    // light the world for the current time right away, instead of at the next hour change.
+    // runs after setSettings so the Day Night Cycle setting is already known
+    this.hour = data.hour
+    this.onHourChanged()
+
     this.teamMenu.renderRoles()
     this.entityMenu.createPermissions()
     this.entityMenu.populateSpawnPointSelectors()
