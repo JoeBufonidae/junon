@@ -375,3 +375,37 @@ test('3 walls side-by-side removed. partition request should only happen once', 
 test('walled oxygengenerator. place airlock should not create extra rooms', () => {
 })
 
+test('floor touching the edge of the map is open to space', async () => {
+  // the room is walled in everywhere except the bottom row, which is the map border
+  let map = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [w, w, w, 0, 0],
+    [w, g, w, 0, 0],
+    [w, g, w, 0, 0]
+  ]
+
+  grid.applyMap(map)
+  roomManager.partition({ row: 3, col: 2, rowCount: 1, colCount: 1, entity: entity })
+  await tick()
+
+  const room = roomManager.getFirstRoom()
+  expect(room.isAirtight()).toEqual(false)
+})
+
+test('wall along the edge of the map seals the room', async () => {
+  let map = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [w, w, w, 0, 0],
+    [w, g, w, 0, 0],
+    [w, w, w, 0, 0]
+  ]
+
+  grid.applyMap(map)
+  roomManager.partition({ row: 3, col: 2, rowCount: 1, colCount: 1, entity: entity })
+  await tick()
+
+  const room = roomManager.getFirstRoom()
+  expect(room.isAirtight()).toEqual(true)
+})
